@@ -8,6 +8,7 @@
 
 <robot name="so101_rail" xmlns:xacro="http://www.ros.org/wiki/xacro">
 	<xacro:include filename="$(find lerobot_description)/urdf/gemini2_camera.xacro" />
+	<xacro:include filename="$(find lerobot_description)/urdf/farm.xacro" />
 
 	<!--
 		Rail geometry is provisional until the assembled CAD model is available.
@@ -44,6 +45,8 @@
 
 	<!-- Fixed world and provisional X rail. -->
 	<link name="world" />
+
+	<xacro:farm_scene parent="world" />
 
 	<link name="rail_link">
 		<visual>
