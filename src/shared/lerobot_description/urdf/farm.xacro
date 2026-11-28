@@ -1,0 +1,190 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+	<!--
+		Aluminium frame on the table, plus the blue tube.
+
+		Footprint 86.5 cm along the rail by 39 cm deep, posts 85 cm.
+		A 51 cm brace runs in each end face, from the near-bottom corner
+		(rail-parallel bar meeting the depth bar) up to the rear post.
+		sqrt(0.51^2 - 0.39^2) = 0.329 m of rise, so the brace meets the
+		post 32.9 cm above the bottom corner.
+
+		The near long bar is 19 cm beyond the pipe-side face of the nearer
+		gold rail. That face is at world y = -0.09 in the current rail mesh.
+		The two posts nearer the rail are not on the bench. Only the rear
+		posts stand. 		The zero end is the black cap and the left switch. That
+		end of the tube is the low one, 22 cm above the near bar. The white
+		cap is the right end and is the high one, 27.5 cm, so water runs
+		back to the left. The measured 15 cm stick-out is past the right
+		end of the bar; the left end takes the rest. The rear top bar stays level.
+		The near side of the tube sits directly above the near long bar.
+	-->
+	<xacro:macro name="farm_scene" params="parent">
+		<xacro:property name="profile" value="0.02" />
+		<xacro:property name="length" value="0.865" />
+		<xacro:property name="depth" value="0.390" />
+		<xacro:property name="height" value="0.850" />
+		<xacro:property name="diag" value="0.510" />
+		<xacro:property name="mid_x" value="${length / 2}" />
+		<xacro:property name="far_y" value="${0 - depth}" />
+		<xacro:property name="bar_z" value="${profile / 2}" />
+		<xacro:property name="post_z" value="${height / 2}" />
+		<xacro:property name="top_z" value="${height - profile / 2}" />
+		<xacro:property name="diag_y" value="${0 - depth / 2}" />
+		<xacro:property name="diag_z" value="0.1743" />
+		<xacro:property name="brace_z" value="0.3386" />
+		<xacro:property name="diag_roll" value="2.4414" />
+		<xacro:property name="pipe_len" value="1.065" />
+		<xacro:property name="pipe_r" value="0.055" />
+		<!-- Near side of the tube is directly above the near long bar. -->
+		<xacro:property name="pipe_y" value="${0 - pipe_r}" />
+		<!-- Top of the near bar, plus the measured top-of-tube heights, minus the radius. -->
+		<xacro:property name="z_black" value="${profile + 0.22 - pipe_r}" />
+		<xacro:property name="z_white" value="${profile + 0.275 - pipe_r}" />
+		<xacro:property name="slope" value="${asin((z_white - z_black) / pipe_len)}" />
+		<!-- Measured 15 cm stick-out is past the right end. Left end takes the rest. -->
+		<xacro:property name="pipe_left" value="${length + 0.15 - pipe_len * cos(slope)}" />
+		<xacro:property name="pipe_x" value="${pipe_left + (pipe_len / 2) * cos(slope)}" />
+		<xacro:property name="pipe_z" value="${z_black + (pipe_len / 2) * sin(slope)}" />
+		<!-- URDF pitch rotates the cylinder axis toward -X when positive, so the sign is flipped. -->
+		<xacro:property name="pipe_pitch" value="${slope - pi / 2}" />
+
+		<link name="farm">
+			<!-- Bottom and top bars parallel to the rail. -->
+			<visual>
+				<origin xyz="${mid_x} 0 ${bar_z}" rpy="0 0 0" />
+				<geometry>
+					<box size="${length} ${profile} ${profile}" />
+				</geometry>
+				<material name="aluminium">
+					<color rgba="0.72 0.75 0.78 1" />
+				</material>
+			</visual>
+			<visual>
+				<origin xyz="${mid_x} ${far_y} ${bar_z}" rpy="0 0 0" />
+				<geometry>
+					<box size="${length} ${profile} ${profile}" />
+				</geometry>
+				<material name="aluminium" />
+			</visual>
+			<!-- Top bar on the rear posts. Level. -->
+			<visual>
+				<origin xyz="${mid_x} ${far_y} ${top_z}" rpy="0 0 0" />
+				<geometry>
+					<box size="${length} ${profile} ${profile}" />
+				</geometry>
+				<material name="aluminium" />
+			</visual>
+
+			<!-- Depth bars on the table, and the same pair at the top of the rear posts, running forward to the rail. -->
+			<visual>
+				<origin xyz="0 ${diag_y} ${bar_z}" rpy="0 0 0" />
+				<geometry>
+					<box size="${profile} ${depth} ${profile}" />
+				</geometry>
+				<material name="aluminium" />
+			</visual>
+			<visual>
+				<origin xyz="${length} ${diag_y} ${bar_z}" rpy="0 0 0" />
+				<geometry>
+					<box size="${profile} ${depth} ${profile}" />
+				</geometry>
+				<material name="aluminium" />
+			</visual>
+			<visual>
+				<origin xyz="0 ${diag_y} ${top_z}" rpy="0 0 0" />
+				<geometry>
+					<box size="${profile} ${depth} ${profile}" />
+				</geometry>
+				<material name="aluminium" />
+			</visual>
+			<visual>
+				<origin xyz="${length} ${diag_y} ${top_z}" rpy="0 0 0" />
+				<geometry>
+					<box size="${profile} ${depth} ${profile}" />
+				</geometry>
+				<material name="aluminium" />
+			</visual>
+			<!-- Rear posts only. Both 85 cm. -->
+			<visual>
+				<origin xyz="0 ${far_y} ${post_z}" rpy="0 0 0" />
+				<geometry>
+					<box size="${profile} ${profile} ${height}" />
+				</geometry>
+				<material name="aluminium" />
+			</visual>
+			<visual>
+				<origin xyz="${length} ${far_y} ${post_z}" rpy="0 0 0" />
+				<geometry>
+					<box size="${profile} ${profile} ${height}" />
+				</geometry>
+				<material name="aluminium" />
+			</visual>
+
+			<!-- 51 cm braces, one in each end face. -->
+			<visual>
+				<origin xyz="0 ${diag_y} ${diag_z}" rpy="${diag_roll} 0 0" />
+				<geometry>
+					<box size="${profile} ${diag} ${profile}" />
+				</geometry>
+				<material name="aluminium" />
+			</visual>
+			<visual>
+				<origin xyz="${length} ${diag_y} ${diag_z}" rpy="${diag_roll} 0 0" />
+				<geometry>
+					<box size="${profile} ${diag} ${profile}" />
+				</geometry>
+				<material name="aluminium" />
+			</visual>
+
+			<!-- Crossbar where the diagonals meet the rear posts, 32.9 cm up. -->
+			<visual>
+				<origin xyz="${mid_x} ${far_y} ${brace_z}" rpy="0 0 0" />
+				<geometry>
+					<box size="${length} ${profile} ${profile}" />
+				</geometry>
+				<material name="aluminium" />
+			</visual>
+
+			<!-- Tube rises 5.5 cm from the black cap to the white cap. -->
+			<visual>
+				<origin xyz="${pipe_x} ${pipe_y} ${pipe_z}" rpy="0 ${pipe_pitch} 0" />
+				<geometry>
+					<cylinder radius="${pipe_r}" length="${pipe_len}" />
+				</geometry>
+				<material name="pipe_blue">
+					<color rgba="0.12 0.28 0.72 1" />
+				</material>
+			</visual>
+
+			<xacro:macro name="plant_hole" params="along">
+				<visual>
+					<origin xyz="${pipe_left + along * cos(slope) + pipe_r * sin(slope)} ${pipe_y} ${z_white - along * sin(slope) + pipe_r * cos(slope)}" rpy="0 0 0" />
+					<geometry>
+						<cylinder radius="0.026" length="0.006" />
+					</geometry>
+					<material name="hole_dark">
+						<color rgba="0.05 0.05 0.08 1" />
+					</material>
+				</visual>
+			</xacro:macro>
+			<xacro:plant_hole along="0.17" />
+			<xacro:plant_hole along="0.37" />
+			<xacro:plant_hole along="0.57" />
+			<xacro:plant_hole along="0.77" />
+			<xacro:plant_hole along="0.98" />
+
+			<inertial>
+				<mass value="0.5" />
+				<inertia ixx="0.01" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.01" />
+			</inertial>
+		</link>
+
+		<joint name="world_to_farm" type="fixed">
+			<parent link="${parent}" />
+			<child link="farm" />
+			<!-- Near face of the rail-side bar is 19 cm past the gold rail's pipe-side face. -->
+			<origin xyz="-0.4325 -0.29 0" rpy="0 0 0" />
+		</joint>
+	</xacro:macro>
+</robot>

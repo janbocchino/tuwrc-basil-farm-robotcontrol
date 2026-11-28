@@ -1,0 +1,120 @@
+# Bench measurement sheet for the pipe and the plant holes.
+# Not loaded by any launch file yet. Fill the nulls, leave the keys alone.
+#
+# Units: millimetres and degrees. Write the tape reading, not a converted
+# robot coordinate. Use a dot for decimals (184.5). Delete hole rows you do
+# not have, or copy one if there are more than six.
+#
+# How to measure each value: docs/farm_coordinate_system.md
+
+measured_by: null          # name
+date: null                 # YYYY-MM-DD
+tools: null                # e.g. "5 m tape, caliper, machinist square"
+
+# Carriage parked hard against the LEFT limit switch (rail_joint = 0,
+# the switch firmware calls lm_left). Stick tape on the rear rail at a
+# corner of the carriage you can find again. That tape is mark S, x = 0.
+datum:
+  left_switch_confirmed: true       # true once the carriage is against lm_left
+  mark_s_description: "left corner of the carriage"  # which carriage corner the tape lines up with
+  # Stand at the left switch and look toward the right switch.
+  # Which pipe end is in front of you? "black_cap" (reservoir) or "white_cap".
+  pipe_end_toward_right_switch: white_cap
+
+# Blue tube.
+# Tape reading was 115 mm. The printed saddles are cut at radius 55 mm,
+# so the CAD tube is 110 mm outside. 115 mm is kept as the bench check.
+pipe:
+  outer_diameter_horizontal_mm: 115   # tape, single reading
+  outer_diameter_vertical_mm: 115      # same reading
+  nominal_outer_diameter_mm: 110       # PipeHolder.STEP and Top_v2.STEP, saddle R55
+  saddle_radius_mm: 55
+  length_mm: 1065                      # black cap face to white cap face, 106.5 cm
+  # Measured 15 cm stick-out is past the right end of the 86.5 cm bar.
+  # The left end takes the rest of (tube length - frame length).
+  x_stickout_right_mm: 150
+  x_black_cap_from_frame_left_mm: null
+  # Top of the tube above the top of the near long bar.
+  top_above_near_bar_black_mm: 220
+  top_above_near_bar_white_mm: 275
+  # Near side of the tube is directly above the near long bar.
+  gap_near_bar_to_tube_side_mm: 0
+  # Straightedge along the crown. 0 if the holes point straight up.
+  # Positive if the holes lean toward the rail / toward you.
+  hole_roll_deg: 0                    # holes point straight up
+
+# Three stations. x is along the rail from mark S toward the right switch.
+# gap is horizontal, from the pipe-facing face of the REAR rail (the rail
+# closer to the tube) to the nearest point on the side of the tube.
+# tube_top is vertical, from the top face of that same rear rail to the
+# highest point of the tube. Both are positive distances.
+stations:
+  - name: black_cap
+    x_from_mark_s_mm: null
+    gap_rail_face_to_tube_mm: null
+    tube_top_above_rail_mm: null
+  - name: midspan
+    x_from_mark_s_mm: null
+    gap_rail_face_to_tube_mm: null
+    tube_top_above_rail_mm: null
+  - name: white_cap
+    x_from_mark_s_mm: null
+    gap_rail_face_to_tube_mm: null
+    tube_top_above_rail_mm: null
+
+# Holes on the crown, numbered from the black cap toward the white cap.
+# Distances are along the tube, so they stay valid when the holders slide.
+# x_from_mark_s_mm is filled only after the tube is clamped for a real run.
+# Readings below were given in centimetres and stored in millimetres.
+holes:
+  count: 5
+  holders:
+    - id: 0
+      x_from_mark_s_mm: null
+      x_from_black_cap_mm: 170
+      in_use: null                  # true if this hole will get a cup
+    - id: 1
+      x_from_mark_s_mm: null
+      x_from_black_cap_mm: 370
+      in_use: null
+    - id: 2
+      x_from_mark_s_mm: null
+      x_from_black_cap_mm: 570
+      in_use: null
+    - id: 3
+      x_from_mark_s_mm: null
+      x_from_black_cap_mm: 770
+      in_use: null
+    - id: 4
+      x_from_mark_s_mm: null
+      x_from_black_cap_mm: 980
+      in_use: null
+
+# Pink net cup, measured on the bench and then seated in one hole.
+# The cups in the photos are loose on the blue sheet.
+cup:
+  seated_in_hole_id: null          # same cup in any hole; height is the rim, not the hole
+  hole_diameter_mm: 52              # 5.2 cm
+  rim_outer_diameter_mm: 70         # 7 cm, larger than the hole, so the rim sits on the tube
+  body_diameter_mm: null            # skipped: cup sits snug enough
+  # Estimate, not a caliper reading. 2 mm above the tube surface.
+  rim_above_tube_mm: 2
+
+# Leave this block null. It is the one rigid link from this sheet into the
+# robot world frame, and it is filled after the frames exist, by touching
+# one hole. See the plan, section "Connecting the sheet to the arm".
+bench_in_world:
+  x_of_mark_s_m: -0.3575            # already known: left switch in world
+  y_of_rear_rail_face_m: null
+  z_of_rear_rail_top_m: null
+  notes: null
+
+# Rectangular frame on the table. Profile is 20x20 from the printed connectors.
+# 51 cm is the corner brace, not a second length. It rises 329 mm along the rear post.
+extrusions:
+  profile_mm: 20
+  length_parallel_to_rail_mm: 865
+  depth_mm: 390
+  height_mm: 850
+  corner_diagonal_mm: 510
+  gap_rear_rail_face_to_near_bar_mm: 190
