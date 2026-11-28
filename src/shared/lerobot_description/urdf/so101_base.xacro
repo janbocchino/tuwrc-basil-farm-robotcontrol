@@ -507,14 +507,15 @@
 	<!--
 		Tool center point at the contact zone, 100 mm in front of the rod
 		plane (rod plane z=-0.0434, 20 mm ahead of the servo horn). Z is the
-		approach direction.
+		approach direction. With the gripper mounted 90° about its roll, this
+		rpy keeps the zero-pose tool orientation at roll 90° / pitch 0 / yaw 0.
 	-->
 	<link name="tcp" />
 
 	<joint name="gripper_to_tcp" type="fixed">
 		<parent link="gripper" />
 		<child link="tcp" />
-		<origin xyz="0 0 -0.1434" rpy="3.14159 0 1.5708" />
+		<origin xyz="0 0 -0.1434" rpy="3.14159 0 0" />
 	</joint>
 
 	<!--
@@ -549,9 +550,13 @@
 		<mimic joint="6" multiplier="1" offset="0" />
 	</joint>
 
-	<!-- Joint from wrist to gripper -->
+	<!--
+		Wrist roll. The gripper is mounted 90° about this axis from the CAD
+		horn angle, so at the arm's zero pose the jaws open along world X
+		(sideways, along the rail) instead of world Z. The roll axis is unchanged.
+	-->
 	<joint name="5" type="revolute">
-		<origin xyz="0 -0.0611 0.0181" rpy="1.5708 -9.38083e-08 3.14159" />
+		<origin xyz="0 -0.0611 0.0181" rpy="-1.5708 -1.5708 0" />
 		<parent link="wrist" />
 		<child link="gripper" />
 		<axis xyz="0 0 1" />
