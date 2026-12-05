@@ -1,5 +1,11 @@
 # Stem grasp: implementation and usage
 
+The next target workflow is documented in
+[the live plant harvest plan](live_plant_harvest_plan.md): move to a station,
+capture a fresh cloud, select above the second node from the top, and align
+a contact zone 20–30 mm behind the finger tips. That workflow supersedes the
+selection rule below; it is not implemented by this recorded-cloud version.
+
 This first version connects recorded PLY clouds to geometric cutting/grasp
 targets and a ROS action for planned rail/arm approach and jaw closure.
 It uses the current URDF/farm dimensions without changing measurements,

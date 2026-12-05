@@ -1,5 +1,10 @@
 # Implementation plan: point cloud to stem grasp
 
+The updated target process is in
+[the live plant harvest plan](live_plant_harvest_plan.md). It supersedes this
+plan's below-any-node selection rule with above-second-node selection and
+adds station travel, fresh acquisition, and a contact zone behind the tips.
+
 Date: 2026-12-05. Branch: `codex/stem-cutpoint-grasp-plan`, based on current
 `main` at `e9b3631`. The first implementation is now available on this branch.
 See [usage and validation](stem_grasp_usage.md) for what runs, commands,
