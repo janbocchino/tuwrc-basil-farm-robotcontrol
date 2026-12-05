@@ -6,6 +6,11 @@
 build/
 install/
 log/
+.venv/
+venv/
+.pytest_cache/
+data/point_clouds/*.ply
+artifacts/
 .devcontainer/
 **/__pycache__/
 **/*.pyc

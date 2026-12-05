@@ -28,6 +28,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-rosdep \
     python3-serial \
     python3-yaml \
+    python3-numpy \
+    python3-scipy \
+    python3-matplotlib \
     ros-jazzy-rviz2 \
     ros-jazzy-xacro \
     ros-jazzy-robot-state-publisher \

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Offline processing only. No robot connection.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+export PYTHONPATH="$ROOT/src/perception/tuwrc_stem_targets${PYTHONPATH:+:$PYTHONPATH}"
+PYTHON="${TUWRC_PYTHON:-$ROOT/.venv/bin/python}"
+if [[ ! -x "$PYTHON" ]]; then PYTHON=python3; fi
+exec "$PYTHON" -m tuwrc_stem_targets.cli --config "$ROOT/config/stem_clouds.yaml" "$@"

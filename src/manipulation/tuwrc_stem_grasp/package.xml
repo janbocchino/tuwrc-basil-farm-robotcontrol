@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>tuwrc_stem_grasp</name><version>0.1.0</version>
+  <description>Explicit plan, mock, and hardware stem-grasp orchestration.</description>
+  <maintainer email="team@tuwrc.local">TUWRC Team</maintainer><license>Apache-2.0</license>
+  <buildtool_depend>ament_python</buildtool_depend>
+  <exec_depend>python3-numpy</exec_depend><exec_depend>python3-scipy</exec_depend>
+  <exec_depend>rclpy</exec_depend><exec_depend>tuwrc_interfaces</exec_depend>
+  <exec_depend>tuwrc_stem_grasp_planner</exec_depend><exec_depend>tuwrc_stem_targets</exec_depend>
+  <exec_depend>tf2_ros</exec_depend><exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend><exec_depend>visualization_msgs</exec_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

@@ -142,6 +142,10 @@ class MockHardwareNode(Node):
                 previous_targets = targets
                 previous_t = target_t
 
+            if goal_handle.is_cancel_requested:
+                goal_handle.canceled()
+                result.error_code = FollowJointTrajectory.Result.SUCCESSFUL
+                return result
             goal_handle.succeed()
             result.error_code = FollowJointTrajectory.Result.SUCCESSFUL
             return result
@@ -154,6 +158,7 @@ class MockHardwareNode(Node):
 
     def _interpolate(self, start, targets, duration, goal_handle):
         steps = max(int(duration * 50), 1)
+        began = time.monotonic()
         for step in range(1, steps + 1):
             if goal_handle.is_cancel_requested:
                 return
@@ -163,7 +168,12 @@ class MockHardwareNode(Node):
                     self._positions[name] = (
                         start[name] + (end_value - start[name]) * alpha
                     )
-            time.sleep(duration / steps if duration > 0 else 0.02)
+            # Zero-time first points must not add 20 ms per waypoint. Anchor
+            # each interpolation step to a clock instead of accumulating sleep
+            # overhead across a dense MoveIt trajectory.
+            delay = began + duration * step / steps - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
 
     @staticmethod
     def _clamp(name: str, value: float) -> float:
@@ -176,7 +186,9 @@ class MockHardwareNode(Node):
 def main():
     rclpy.init()
     node = MockHardwareNode()
-    executor = MultiThreadedExecutor()
+    # Arm and rail execution callbacks block while interpolating. Reserve
+    # threads for joint feedback, goal results, and cancellation on 2-core VMs.
+    executor = MultiThreadedExecutor(num_threads=4)
     executor.add_node(node)
     try:
         executor.spin()

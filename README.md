@@ -191,6 +191,26 @@ according to the mode `./tools/run` started.
 
 Shared flags: `--scale` (0.2–1.0) shrinks joints 1–5 toward zero, `--return-home` goes back to the pose at the start of the script, and `--release` opens the gripper after the retract. `0` on `--rail-m` is the left switch. `./tools/example <script> --help` prints that script's flags. Sources are in `src/robot_control/tuwrc_motion_examples/tuwrc_motion_examples/`.
 
+## 5. Point cloud to stem grasp
+
+This branch includes an offline stem/leaf-attachment detector, provisional
+cutting/grasp poses, and an explicit MoveIt approach/close/retreat action.
+It uses the current robot and farm dimensions. Recorded clouds stay local.
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-perception.txt
+./tools/stem-targets --dataset all
+```
+
+Open the generated PNG overlays and JSON reports in `artifacts/stem_grasp/`.
+Exit code 2 means at least one cloud has no accepted target; the reports
+explain the rejection. Detection alone never starts a robot.
+
+See [Stem grasp usage](docs/stem_grasp_usage.md) for mock planning/execution,
+current results, the ROS contract, and checks. Hardware execution is disabled
+by default, and recorded targets cannot execute hardware.
+
 ## Repository map
 
 ```text

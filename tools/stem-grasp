@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+SCRIPT=stem_grasp
+if [[ "${1:-}" == server ]]; then SCRIPT=stem_grasp_server; shift; fi
+COMMAND=(ros2 run tuwrc_stem_grasp "$SCRIPT" "$@")
+if docker compose ps --status running --services 2>/dev/null | grep -qx robot; then
+  REMOTE=$(printf '%q ' "${COMMAND[@]}")
+  exec docker compose exec robot bash -lc \
+    "source /opt/ros/jazzy/setup.bash && source /workspace/install/setup.bash && $REMOTE"
+fi
+if [[ -f /opt/ros/jazzy/setup.bash && -f "$ROOT/install/setup.bash" ]]; then
+  set +u
+  source /opt/ros/jazzy/setup.bash
+  source "$ROOT/install/setup.bash"
+  set -u
+  exec "${COMMAND[@]}"
+fi
+echo 'Start view bringup first (./tools/run --mode view), or use native Ubuntu ROS.' >&2
+exit 1

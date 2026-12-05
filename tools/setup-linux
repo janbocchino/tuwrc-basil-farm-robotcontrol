@@ -66,6 +66,10 @@ check_setup() {
     echo "MISSING: ROS 2 Jazzy (/opt/ros/jazzy/setup.bash)"
     missing=1
   fi
+  if ! python3 -c 'import numpy, scipy, matplotlib, yaml' >/dev/null 2>&1; then
+    echo "MISSING: point-cloud Python dependencies (numpy, scipy, matplotlib, yaml)"
+    missing=1
+  fi
   if [[ "$PROFILE" == "hardware" ]]; then
     if ! python3 -c "import st3215" >/dev/null 2>&1; then
       echo "MISSING: Python package st3215"
@@ -111,7 +115,8 @@ cd "$ROOT"
 run sudo apt-get update
 run sudo apt-get install -y \
   curl git git-lfs python3-colcon-common-extensions python3-pip \
-  python3-rosdep python3-serial python3-yaml software-properties-common
+  python3-rosdep python3-serial python3-yaml python3-numpy python3-scipy \
+  python3-matplotlib software-properties-common
 
 if [[ ! -r /opt/ros/jazzy/setup.bash ]]; then
   run sudo add-apt-repository -y universe

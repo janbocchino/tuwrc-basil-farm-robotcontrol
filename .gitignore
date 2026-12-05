@@ -13,6 +13,7 @@ __pycache__/
 *.egg-info/
 .venv/
 venv/
+.pytest_cache/
 
 # IDE / OS
 .idea/
@@ -26,6 +27,11 @@ Thumbs.db
 .env.*
 *.local.yaml
 *.local.yml
+
+# Local point-cloud inputs and generated analysis outputs
+/data/point_clouds/*
+!/data/point_clouds/README.md
+/artifacts/stem_grasp/
 
 # Temporary / editor
 *.tmp
