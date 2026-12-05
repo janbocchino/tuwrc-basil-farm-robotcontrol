@@ -2,8 +2,8 @@
 
 The next target workflow is documented in
 [the live plant harvest plan](live_plant_harvest_plan.md): move to a station,
-capture a fresh cloud, select above the second node from the top, and align
-a contact zone 20–30 mm behind the finger tips. That workflow supersedes the
+capture a fresh cloud, select 5 mm above the second node from the top, and align
+a contact zone 15 mm behind the finger tips. That workflow supersedes the
 selection rule below; it is not implemented by this recorded-cloud version.
 
 This first version connects recorded PLY clouds to geometric cutting/grasp

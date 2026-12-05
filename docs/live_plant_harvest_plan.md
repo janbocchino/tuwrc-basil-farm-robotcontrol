@@ -18,11 +18,12 @@ motion code, calibration, or robot geometry.
 3. Identify the selected stem's top and leaf nodes. Count distinct node levels
    down that stem from the top: N1, then N2. Opposite leaves attached at one
    level count as one node; an apical growth tip is not itself a leaf node.
-4. Choose an observed stem point ABOVE N2, toward N1, with configurable
-   clearance from the nodes and room for the tool. Do not select a different
-   node simply because its grasp is easier.
+4. Choose an observed stem point 5 mm ABOVE N2 along the stem, toward N1,
+   with room for the tool. Keep the requested offset configurable, default
+   `above_node_clearance_m: 0.005`. Do not silently change the offset or choose
+   a different node simply because its grasp is easier.
 5. Convert the point into a complete gripper pose: position, approach direction,
-   and jaw orientation. Put the intended contact zone 20–30 mm behind the
+   and jaw orientation. Put the intended contact zone 15 mm behind the
    finger tips onto the stem, rather than putting the tips onto that point.
 6. Plan and execute a collision-checked pre-grasp and slow final approach,
    check arrival, close the jaws, confirm the grasp, and retreat with the stem.
@@ -40,8 +41,8 @@ measurements; do not silently change measurements to make planning pass.
 | Plant positioning | No station-level task controller | Plant ID → observation pose → planned travel |
 | Acquisition | Recorded PLY input | New cloud after arrival/settling, with capture-time provenance |
 | Plant structure | Local line/leaf-attachment hypotheses | Connected stem topology, visible top, ordered distinct nodes |
-| Selection | Below any accepted node | Above N2 on the selected stem, below N1, with explicit clearance |
-| Tool contact | Existing `tcp` at the nominal finger tips | Defined contact zone 20–30 mm behind the tips |
+| Selection | Below any accepted node | 5 mm above N2 on the selected stem, below N1 |
+| Tool contact | Existing `tcp` at the nominal finger tips | Defined contact zone 15 mm behind the tips |
 | Motion | Planning/action server and synthetic mock cycle tested | Wire station travel and live target acquisition into the grasp action |
 | Verification | `closure_commanded` | Evidence-backed `grasp_verified`, then checked retreat |
 
@@ -62,6 +63,20 @@ Owner: Robot Control and Shared System.
   derive them once instead of maintaining another independent set of numbers.
   Keep provisional placements labelled; do not fill unknown measurements
   with invented verified values.
+- The user has confirmed that documented coordinates should be reused.
+  `docs/farm_layout.yaml` records five hole offsets from the black cap:
+  170, 370, 570, 770, and 980 mm, plus the tube/frame dimensions. Use these
+  with the current model placement to derive nominal station positions and
+  candidate observation poses; no separately hand-entered plant XYZ is
+  required to begin. Choose viewing direction, standoff, and arm/rail pose
+  through the planner and camera view requirements.
+- The YAML is not loaded by bringup and still has unset bench-to-world Y/Z
+  and station readings. Its companion coordinate-system document contains
+  older plan descriptions. Reconcile the docs and current farm model before
+  publishing station frames. In particular, the current hole-marker visual
+  height formula slopes oppositely to the tube described in that xacro;
+  do not treat marker disk poses as independently verified measurements.
+  Preserve measured dimensions and label derived world placement provisional.
 - Add a `HarvestPlant` task action and coordinator. Its stages are
   `move_to_observe → settle → capture → analyse → plan_grasp → approach →
   close → verify → retreat`. Keep each stage observable and cancellable.
@@ -78,6 +93,16 @@ Owner: Perception.
 - Add a live ROS adapter around the ROS-independent processing functions.
   Subscribe to the actual camera/cloud topic and expose a capture request
   that binds cloud data to station ID and scan ID.
+- Reuse the teammate's reviewed `pcl_tsdf_capture.py` as the acquisition
+  starting point, after the changes in [the capture review](tsdf_capture_review.md).
+  It collects synchronized colour/depth bursts, checks camera motion, saves
+  frame data, and creates both TSDF and union outputs. It has not yet been
+  integrated or camera-tested on this branch.
+- Keep raw per-frame observations, the per-view union, and TSDF separately.
+  Use the union/raw observations as primary evidence for thin stems; use
+  TSDF as an additional reconstruction/background representation. Benchmark
+  stem retention before selecting voxel sizes, temporal aggregation, or
+  outlier filters. A smoother cloud is not necessarily a better stem cloud.
 - Accept only frames captured after the settle event. Preserve original
   capture timestamps, source frames, and the transforms used for registration.
   A newly published old cloud is not a new scan.
@@ -107,9 +132,10 @@ Owner: Perception.
   two visible lower nodes are not automatically N1 and N2.
 - Order nodes by distance along the stem from the top, not world Z alone.
 - Select `cut_s = N2_s - above_node_clearance_m` when the path parameter grows
-  from top downward. The clearance must be positive, remain between N1 and
-  N2, and leave the full contact/tool envelope clear. Tune its value using
-  inspected plant examples; the user has not specified a millimetre offset.
+  from top downward, with the user-confirmed clearance of 0.005 m. Require
+  this point to remain between N1 and N2 and leave the contact/tool envelope
+  clear. Reject/rescan if that specific point is unsuitable; do not fall
+  back to a different clearance without an explicit task-setting change.
 - Return N1, N2, the selected stem/path, cut point, support/uncertainty, and
   rejection reason. No fallback to the old below-any-node rule.
 - Add small annotated node-order fixtures for evaluation. Keep recorded PLY
@@ -119,13 +145,45 @@ Acceptance: upright and inclined synthetic stems, opposite leaf pairs,
 multiple branches, and partially hidden tops exercise ordering. Every accepted
 cut lies above N2 and below N1 along the same stem; ambiguous cases reject.
 
+### Sparse or poorly visible stems
+
+- For existing XYZ/RGB PLY files, retain thin fragments and evaluate robust
+  centreline fitting, a supported stem graph, and local cylinder/curve models
+  against the current PCA baseline. Benchmark an L1-medial skeleton approach
+  on annotated crops as a research candidate; it is not already implemented
+  or demonstrated to work on these plants.
+- Use leaf/petiole attachment locations, stem continuity, and the known plant
+  base as constraints. These can suggest connections between observed
+  fragments, but cannot prove a particular hidden node or exact stem position.
+  Mark interpolated/completed segments as inferred rather than observed.
+- Do not connect leaf boundaries into a fictitious stem merely because that
+  produces a smooth skeleton. Inspect results against RGB and labelled crops,
+  and include missing-stem/leaf-edge negative examples in evaluation.
+- For new scans, preserve image-space RGB/depth and intrinsics/extrinsics.
+  Segment stems/petioles in RGB, back-project valid depth, and combine
+  independent views where available. The old PLY exports lack camera/pixel
+  provenance, so this RGB-D route cannot simply be reconstructed from them.
+- A candidate inferred through an unsupported gap may guide the next camera
+  view; it must not by itself authorise cutting/grasping. Request a close or
+  side view until the cut/contact region and node ordering have evidence.
+- Track observed support, inferred intervals, node-order confidence, and
+  uncertainty. The requested 5 mm cut offset requires a combined perception,
+  registration, and execution error budget smaller than that clearance in
+  the relevant direction. The prototype's 5 mm arrival tolerance alone does
+  not establish this; measure and tighten it before physical acceptance.
+
+References: [L1-medial skeleton paper](https://www.cs.sfu.ca/~haoz/pubs/huang_sig13_l1skel.pdf)
+and [ROSA incomplete-cloud skeleton paper](https://theialab.ca/pubs/tagliasacchi2009rosa.pdf).
+These motivate methods to evaluate; their general-shape results do not prove
+biological node detection or millimetre cutting accuracy on this dataset.
+
 ## 4. Model the requested contact zone separately from the tip
 
 Owner: Shared System, Robot Control, and Manipulation.
 
-- Interpret “centimetre 2–3 from the tip” as distance back along the fingers
-  toward the wrist. Use a configurable contact depth of 0.020–0.030 m, with
-  0.025 m as the provisional software default. This is a task setting, not a
+- Use the user's revised contact depth: 0.015 m back along the fingers
+  toward the wrist, configurable as `grasp_contact_depth_m`. This replaces
+  the earlier 20–30 mm range and 25 mm default. It is a task setting, not a
   new measured calibration value.
 - The current nominal `tcp` is at the 100 mm finger tips. Define a
   `grasp_contact` frame behind it. In the current tool convention, +TCP Z is
@@ -136,18 +194,26 @@ Owner: Shared System, Robot Control, and Manipulation.
 
   `world_T_tcp = world_T_grasp_contact × inverse(tcp_T_grasp_contact)`.
 
-  Thus, at 25 mm contact depth, the tips extend 25 mm past the stem. Do not
-  implement this by moving the biological cutting point 25 mm along the stem.
+  Thus, at 15 mm contact depth, the tips extend 15 mm past the stem. Do not
+  implement this by moving the biological cutting point 15 mm along the stem.
 - Recompute jaw-sweep checks, pre-grasp poses, contact collision exemptions,
   and FK arrival checks for this contact location. Keep existing arm/farm
   dimensions and measured joint limits unchanged.
+- Explicitly test the combination of 5 mm above-node cutting and the current
+  jaw envelope. The model's jaw width along the stem direction is 22 mm:
+  the nearby node/leaf attachments can therefore lie inside the contact
+  envelope even when the centre is 5 mm above the node. The 15 mm tip-depth
+  setting is along a different axis and does not resolve that interference.
+  Keep leaf collisions enabled and report an unsuitable grasp when necessary.
 - Represent `cut_pose` and `grasp_contact_pose` separately in the contract.
   If a blade cuts at a different location, its fixed relationship to the
   contact zone constrains both poses. Do not claim that aligning a fingertip,
   grip zone, and blade are interchangeable operations.
 
 Acceptance: with nonzero tool rotation, synthetic tests place the stem exactly
-20, 25, and 30 mm behind the tips and verify the corresponding wrist/TCP poses.
+15 mm behind the tips, verify the corresponding wrist/TCP poses, and check
+the node/leaf geometry at the requested 5 mm cutting offset. Include nearby
+configurable depths in tests without changing the user-selected default.
 
 ## 5. Update the contract and connect acquisition to motion
 
@@ -176,12 +242,14 @@ Owner: Shared System and Manipulation.
 
 ## Delivery order and release gate
 
-1. New node-selection rule, target contract, and 25 mm contact-frame tests.
-2. Fresh-cloud ROS adapter and station task coordinator in mock mode.
-3. Complete end-to-end mock test: choose a station, travel, receive a newly
-   generated plant cloud, identify N1/N2, select above N2, place the 25 mm
+1. Thin-stem retention/coverage evaluation on current crops and teammate
+   capture outputs; retain both successful detections and explicit rejections.
+2. New 5 mm above-N2 rule, target contract, and 15 mm contact-frame tests.
+3. Hardened fresh-cloud ROS adapter and station task coordinator in mock mode.
+4. Complete end-to-end mock test: choose a station, travel, receive a newly
+   generated plant cloud, identify N1/N2, select 5 mm above N2, place the 15 mm
    contact zone, approach, close, verify the simulated grasp, and retreat.
-4. Commission on the system with supplied readiness/transforms and current
+5. Commission on the system with supplied readiness/transforms and current
    geometry. Validate node ordering, actual contact location, collision
    clearance, and grasp success on new plants before unattended operation.
 
