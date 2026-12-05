@@ -1,0 +1,16 @@
+string station_id
+# plan plans observation travel only; mock/hardware run the capture sequence.
+string mode
+bool retreat
+---
+bool success
+string outcome
+string message
+string scan_id
+StemGraspTarget target
+bool grasp_verified
+string verification_evidence
+---
+string stage
+uint32 view_index
+float32 progress

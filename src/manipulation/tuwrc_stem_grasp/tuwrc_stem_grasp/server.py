@@ -15,6 +15,7 @@ from rclpy.time import Time
 from rclpy.duration import Duration
 from tf2_ros import Buffer, TransformListener
 from tuwrc_interfaces.action import GraspStem
+from tuwrc_interfaces.srv import VerifyGrasp
 from tuwrc_stem_grasp_planner.contracts import validate_target
 from tuwrc_stem_grasp_planner.moveit_client import Cancelled, MoveItClient
 
@@ -23,7 +24,8 @@ class StemGraspServer(Node):
     def __init__(self):
         super().__init__('tuwrc_stem_grasp')
         self.declare_parameter('allow_hardware', False)
-        self.declare_parameter('max_target_age_s', 10.0)
+        self.declare_parameter('max_target_age_s', 30.0)
+        self.verifier = self.create_client(VerifyGrasp, '/harvest/verify_grasp', callback_group=ReentrantCallbackGroup())
         self.busy = threading.Lock()
         self.planner = MoveItClient(self)
         self.tf = Buffer()
@@ -47,6 +49,8 @@ class StemGraspServer(Node):
             raise ValueError('Obstacle voxel size must be 2–15 mm')
         if goal.mode == 'hardware' and not target.obstacle_centers:
             raise ValueError('Hardware needs observed obstacle geometry')
+        if goal.mode == 'hardware' and not goal.require_verification:
+            raise ValueError('Hardware requires independent grasp verification')
         for centre in target.obstacle_centers:
             if not np.isfinite([centre.x, centre.y, centre.z]).all():
                 raise ValueError('Nonfinite obstacle geometry')
@@ -70,7 +74,7 @@ class StemGraspServer(Node):
         t, q = tf.transform.translation, tf.transform.rotation
         rotation = Rotation.from_quat([q.x, q.y, q.z, q.w])
         translation = np.array([t.x, t.y, t.z])
-        for pose in [target.node_pose]+list(target.grasp_poses)+list(target.pregrasp_poses):
+        for pose in [target.node_pose, target.first_node_pose, target.cut_pose]+list(target.contact_poses)+list(target.grasp_poses)+list(target.pregrasp_poses):
             p = rotation.apply([pose.position.x, pose.position.y, pose.position.z])+translation
             old = pose.orientation
             new = (rotation*Rotation.from_quat([old.x, old.y, old.z, old.w])).as_quat().tolist()
@@ -114,6 +118,7 @@ class StemGraspServer(Node):
                     if isinstance(exc, Cancelled):
                         raise
                     failures.append(str(exc))
+                    self.get_logger().info(f'Orientation {index+1} rejected: {exc}')
             if planned is None:
                 raise RuntimeError('No complete approach plan. '+ '; '.join(failures[-3:]))
             if handle.request.mode == 'plan':
@@ -129,18 +134,39 @@ class StemGraspServer(Node):
                 after_pre = self.planner.execute(pre, start)
                 feedback('approach', .65)
                 after_grasp = self.planner.execute(approach, after_pre)
-                result.reached_pose = self.planner.arrival(target.grasp_poses[selected])
+                result.reached_pose = self.planner.arrival(target.grasp_poses[selected],
+                    target.contact_poses[selected], target.grasp_contact_depth_m,
+                    min(.002, .005-target.position_uncertainty_m-.0005))
                 feedback('close', .85)
                 self.planner.jaw(0.)
+                if handle.request.require_verification:
+                    feedback('verify', .88)
+                    closed_after = self.get_clock().now().to_msg()
+                    verification = self.planner.call(self.verifier, VerifyGrasp.Request(
+                        target=target, reached_tip_pose=result.reached_pose, closed_after=closed_after,
+                        simulated=handle.request.mode == 'mock'), timeout=20)
+                    observed = verification.observed_at.sec+verification.observed_at.nanosec*1e-9
+                    closed_time = closed_after.sec+closed_after.nanosec*1e-9
+                    now = self.get_clock().now().nanoseconds*1e-9
+                    if (not verification.verified or verification.simulated != (handle.request.mode == 'mock')
+                            or verification.target_id != target.target_id or verification.scan_id != target.scan_id
+                            or not closed_time <= observed <= now+.05 or not verification.evidence):
+                        raise RuntimeError('Grasp verification missing, stale, or negative; retreat withheld')
+                    result.grasp_verified = True
+                    result.verification_evidence = verification.evidence
                 if retreat is not None:
                     feedback('retreat', .90)
                     after_grasp.joint_state.position[after_grasp.joint_state.name.index('6')] = 0.
                     self.planner.execute(retreat, after_grasp)
                 result.success, result.outcome = True, 'closure_commanded'
                 result.message = 'Reached grasp pose and closed jaws; physical grasp is not verified'
+                if result.grasp_verified:
+                    result.outcome = 'simulated_grasp_verified' if handle.request.mode == 'mock' else 'grasp_verified'
+                    result.message = result.verification_evidence
             feedback('done', 1)
             terminal = 'succeeded'
         except Cancelled as exc:
+            result.success = False
             result.outcome, result.message = 'cancelled', str(exc)
             terminal = 'canceled'
         except Exception as exc:

@@ -6,7 +6,8 @@ defaults:
   up_axis: [0, 0, 1]
   min_stem_length_m: 0.016
   min_stem_points: 6
-  below_node_m: [0.012, 0.018, 0.024]
+  above_node_clearance_m: 0.005
+  grasp_contact_depth_m: 0.015
   attachment_distance_m: 0.010
   provenance: "Metres and +Z up assumed for offline inspection; world placement unverified."
   roi_m: [[-0.31, -0.50, 0.125], [-0.16, -0.26, 0.46]]

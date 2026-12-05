@@ -2,10 +2,21 @@
 std_msgs/Header header
 string target_id
 string source_id
+string station_id
+string scan_id
+string selection_rule
+bool top_observed
+float64 position_uncertainty_m
+float64 above_node_clearance_m
+float64 grasp_contact_depth_m
 bool replay
 bool registration_verified
 string selection_mode
 geometry_msgs/Pose node_pose
+# node_pose is N2; N1 and cut/grasp contact are explicit, not tip poses.
+geometry_msgs/Pose first_node_pose
+geometry_msgs/Pose cut_pose
+geometry_msgs/Pose[] contact_poses
 geometry_msgs/Vector3 stem_tangent
 float64 stem_diameter_m
 float64 confidence

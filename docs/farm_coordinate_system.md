@@ -1,11 +1,15 @@
 # Farm coordinate system
 
-The robot already has frames for the rail, the arm, and the gripper. Nothing
-in the repository places the blue tube or the holes on it. This plan adds
-that, as one pipe frame with a plant frame per hole.
+This document records the bench/pipe/plant frame convention and measurement
+procedure. The current farm xacro places the tube and hole visuals, and the
+live task derives nominal station positions from that model plus the hole
+offsets in `docs/farm_layout.yaml`. See [live workflow usage](live_harvest_usage.md).
 
-The numbers come from `docs/farm_layout.yaml`. Every value there is `null`
-until it is measured on the bench. Launch does not read the file yet.
+The YAML is partly measured; several bench-to-world and station readings
+remain null. Generic robot bringup does not read it, while the live harvest
+coordinator now does. World placement remains provisional. The package/frame
+design sections below describe the original plan, not completed physical
+verification of those transforms.
 
 ## What the bench is
 

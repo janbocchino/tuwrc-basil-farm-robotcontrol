@@ -2,10 +2,13 @@ StemGraspTarget target
 # plan (default client), mock, or hardware. Hardware requires server opt-in.
 string mode
 bool retreat
+bool require_verification
 ---
 bool success
 string outcome
 string message
+bool grasp_verified
+string verification_evidence
 # closure_commanded does not imply grasp_verified.
 geometry_msgs/PoseStamped reached_pose
 ---

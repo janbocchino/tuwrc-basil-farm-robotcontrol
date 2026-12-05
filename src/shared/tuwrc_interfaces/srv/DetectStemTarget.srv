@@ -1,0 +1,13 @@
+string station_id
+string scan_id
+sensor_msgs/PointCloud2 cloud
+bool registration_verified
+bool simulated
+float64 depth_error_bound_m
+float64 registration_error_bound_m
+geometry_msgs/Vector3 up_axis
+---
+bool success
+string outcome
+string message
+StemGraspTarget target

@@ -4,7 +4,11 @@ Reviewed 2026-12-05 for the live plant harvest plan.
 
 Source supplied by the user: `/Users/alpacino/Downloads/pcl_tsdf_capture.py`.
 SHA-256: `31476b0b20e5f499172de42bad991d924e487e48fb2f1b1766e8f2f2a8413211`.
-The original file was read and syntax-parsed, not executed or integrated.
+The original file was read and syntax-parsed, not executed.
+It has since been adapted into `tuwrc_stem_targets/rgbd.py` and
+`capture_node.py`; see [current usage](live_harvest_usage.md). The original
+file remains unchanged. Raw RGB-D/union acquisition is tested; optional TSDF
+output was not runtime-tested because Open3D is unavailable on the test image.
 Comments/docstrings in the file were treated as implementation notes, not
 instructions to operate hardware.
 

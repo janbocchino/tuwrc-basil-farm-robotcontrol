@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Explicit live workflow. Default client mode plans observation travel only.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+if [[ "${1:-}" == demo ]]; then
+  shift
+  COMMAND=(python3 tests/ros_live_harvest_smoke.py "$@")
+elif [[ "${1:-}" == server ]]; then
+  shift
+  COMMAND=(ros2 launch tuwrc_stem_grasp harvest.launch.py "$@")
+else
+  COMMAND=(ros2 run tuwrc_stem_grasp harvest_plant "$@")
+fi
+if docker compose ps --status running --services 2>/dev/null | grep -qx robot; then
+  REMOTE=$(printf '%q ' "${COMMAND[@]}")
+  exec docker compose exec robot bash -lc \
+    "source /opt/ros/jazzy/setup.bash && source /workspace/install/setup.bash && $REMOTE"
+fi
+if [[ -f /opt/ros/jazzy/setup.bash && -f "$ROOT/install/setup.bash" ]]; then
+  set +u
+  source /opt/ros/jazzy/setup.bash
+  source "$ROOT/install/setup.bash"
+  set -u
+  exec "${COMMAND[@]}"
+fi
+echo 'Start the ROS view environment or native ROS first; see docs/live_harvest_usage.md.' >&2
+exit 1

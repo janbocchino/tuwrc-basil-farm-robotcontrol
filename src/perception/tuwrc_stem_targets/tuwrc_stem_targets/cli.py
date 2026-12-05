@@ -30,11 +30,17 @@ def preview(result, debug, destination):
         for origin, tangent, low, high in debug['segments']:
             segment = np.array([origin+tangent*low, origin+tangent*high])
             axes[0].plot(*segment.T, c='red')
-        for node in result['nodes']:
+        if 'path' in debug:
+            axes[0].plot(*debug['path'].T, c='magenta', linewidth=2)
+            for ax, a in zip(axes[1:], [0, 1]):
+                ax.plot(debug['path'][:, a], debug['path'][:, 2], c='magenta', linewidth=1)
+        for node_index, node in enumerate(result['nodes']):
             p = node['position']
             axes[0].scatter(*p, c='orange', s=30, marker='D')
             for ax, a in zip(axes[1:], [0, 1]):
                 ax.scatter(p[a], p[2], c='orange', s=30, marker='D')
+                label = f'N{node_index+1}' if result.get('top_observed') else f'hypothesis {node_index+1}'
+                ax.annotate(label, (p[a], p[2]))
         for i, candidate in enumerate(result['candidates'][:8]):
             p = candidate['point']
             axes[0].scatter(*p, c='cyan', s=30, marker='x')
@@ -58,7 +64,7 @@ def main(argv=None):
     group.add_argument('--input', type=Path, help='PLY using config defaults')
     parser.add_argument('--data-dir', type=Path, default=Path('data/point_clouds'))
     parser.add_argument('--output', type=Path, default=Path('artifacts/stem_grasp'))
-    parser.add_argument('--node', nargs=3, type=float, action='append', help='Explicit annotated node XYZ in metres')
+    parser.add_argument('--node', nargs=3, type=float, action='append', help='Annotated node XYZ in metres; supply at least N1 and N2')
     parser.add_argument('--no-preview', action='store_true')
     args = parser.parse_args(argv)
     try:

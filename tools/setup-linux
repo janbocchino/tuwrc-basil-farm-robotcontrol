@@ -137,7 +137,7 @@ fi
 run sudo apt-get install -y \
   ros-jazzy-ros-base ros-jazzy-rviz2 ros-jazzy-xacro \
   ros-jazzy-robot-state-publisher ros-jazzy-moveit \
-  ros-jazzy-control-msgs
+  ros-jazzy-control-msgs ros-jazzy-message-filters
 
 run git lfs install
 run git lfs pull

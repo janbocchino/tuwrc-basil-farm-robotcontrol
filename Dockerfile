@@ -31,6 +31,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-numpy \
     python3-scipy \
     python3-matplotlib \
+    ros-jazzy-message-filters \
     ros-jazzy-rviz2 \
     ros-jazzy-xacro \
     ros-jazzy-robot-state-publisher \

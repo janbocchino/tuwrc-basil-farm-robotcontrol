@@ -23,6 +23,13 @@ def grasp_rotation(tangent, approach):
     return np.column_stack((x, np.cross(z, x), z))
 
 
+def contact_to_tip(contact_position, rotation, depth=0.015):
+    """The tip extends `depth` past the stem along TCP +Z."""
+    if not np.isfinite(depth) or not 0 < depth < .05:
+        raise ValueError('Contact depth must be in (0, 0.05) metres')
+    return np.asarray(contact_position) + np.asarray(rotation)[:, 2]*depth
+
+
 def jaw_collision(xyz, point, rotation, opening, margin=0.0015):
     """Swept jaw boxes from current v2.1 URDF; full robot checked in MoveIt.
 

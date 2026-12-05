@@ -44,6 +44,7 @@ class MoveItClient:
         self.created_objects = []
         self.original_acm = None
         self.limits = {}
+        self.faulted = False
         self.urdf = None
         self.node.create_subscription(JointState, '/joint_states', self.on_state, 10,
                                       callback_group=self.group)
@@ -101,11 +102,19 @@ class MoveItClient:
                 raise RuntimeError('Controller rejected goal')
             result = self.wait(handle.get_result_async(), timeout)
             if result.status != GoalStatus.STATUS_SUCCEEDED:
-                raise RuntimeError(f'Action failed with status {result.status}')
+                detail = getattr(result.result, 'message', '')
+                raise RuntimeError(f'Action failed with status {result.status}: {detail}')
             return result.result
         except BaseException:
             if handle is not None and handle.accepted:
-                self.wait(handle.cancel_goal_async(), 3, cancellable=False)
+                try:
+                    self.wait(handle.cancel_goal_async(), 3, cancellable=False)
+                    final = self.wait(handle.get_result_async(), 5, cancellable=False)
+                    if final.status not in (GoalStatus.STATUS_SUCCEEDED, GoalStatus.STATUS_CANCELED, GoalStatus.STATUS_ABORTED):
+                        raise RuntimeError('Action did not enter a terminal state')
+                except Exception as exc:
+                    self.faulted = True
+                    raise RuntimeError('Motion stop could not be confirmed; planner is latched faulted') from exc
             else:
                 # Cancellation may arrive before the acceptance response.
                 def cancel_late(future):
@@ -116,6 +125,8 @@ class MoveItClient:
                     except Exception:
                         pass
                 send.add_done_callback(cancel_late)
+                if not send.done():
+                    self.faulted = True
             raise
 
     def state(self, opening=None):
@@ -136,6 +147,8 @@ class MoveItClient:
         return result
 
     def initialise(self, mode):
+        if self.faulted:
+            raise RuntimeError('Previous motion stop is unconfirmed; inspect controllers before restarting this node')
         if mode == 'mock' and not self.mock_service.wait_for_service(timeout_sec=1):
             raise ValueError('Mock execution requires tuwrc_mock_hardware; refusing other controllers')
         if mode == 'hardware':
@@ -183,7 +196,7 @@ class MoveItClient:
         contact.header.frame_id = 'world'; contact.operation = CollisionObject.ADD
         contact.primitives = [SolidPrimitive(type=SolidPrimitive.CYLINDER,
                               dimensions=[.026, target.stem_diameter_m/2])]
-        p = copy.deepcopy(target.grasp_poses[0])
+        p = copy.deepcopy(target.cut_pose)
         t = np.array([target.stem_tangent.x, target.stem_tangent.y, target.stem_tangent.z])
         seed = np.array([1., 0, 0]) if abs(t[0]) < .8 else np.array([0., 1, 0])
         x = np.cross(seed, t); x /= np.linalg.norm(x)
@@ -287,9 +300,9 @@ class MoveItClient:
         position.constraint_region.primitive_poses = [region_pose]
         orientation = OrientationConstraint(link_name='tcp', orientation=copy.deepcopy(pose.orientation), weight=1.)
         orientation.header.frame_id = 'world'
-        orientation.absolute_x_axis_tolerance = .04
-        orientation.absolute_y_axis_tolerance = .04
-        orientation.absolute_z_axis_tolerance = .04
+        orientation.absolute_x_axis_tolerance = .02
+        orientation.absolute_y_axis_tolerance = .02
+        orientation.absolute_z_axis_tolerance = .02
         constraints.position_constraints, constraints.orientation_constraints = [position], [orientation]
         req.goal_constraints = [constraints]
         response = self.call(self.plan_service, request, 15).motion_plan_response
@@ -338,6 +351,15 @@ class MoveItClient:
         after_pre = self.endpoint(start, pre)
         approach = self.cartesian(target.grasp_poses[index], after_pre)
         after_grasp = self.endpoint(after_pre, approach)
+        # Closing changes collision geometry too. Validate every jaw position
+        # before any movement, retaining all off-stem leaf/branch obstacles.
+        for opening in np.linspace(target.jaw_opening_m, 0., 10):
+            state = copy.deepcopy(after_grasp)
+            state.joint_state.position[state.joint_state.name.index('6')] = float(opening)
+            valid = self.call(self.validity_service, GetStateValidity.Request(robot_state=state))
+            if not valid.valid:
+                contacts = ', '.join(f'{c.contact_body_1}/{c.contact_body_2}' for c in valid.contacts[:3])
+                raise RuntimeError(f'Jaw closure at {opening:.4f} m would hit non-contact geometry: {contacts}')
         retreat_trajectory = None
         if retreat:
             after_grasp.joint_state.position[after_grasp.joint_state.name.index('6')] = 0.
@@ -401,7 +423,7 @@ class MoveItClient:
         if abs(actual.joint_state.position[-1]-opening) > .002:
             raise RuntimeError('Jaw feedback does not match requested opening')
 
-    def arrival(self, target_pose):
+    def arrival(self, target_pose, contact_pose=None, contact_depth=.015, tolerance=.002):
         request = GetPositionFK.Request()
         request.header.frame_id = 'world'
         request.fk_link_names = ['tcp']
@@ -412,6 +434,10 @@ class MoveItClient:
         actual = response.pose_stamped[0]
         v = lambda p: np.array([p.position.x, p.position.y, p.position.z])
         q = lambda p: Rotation.from_quat([p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w])
-        if np.linalg.norm(v(actual.pose)-v(target_pose)) > .005 or (q(actual.pose).inv()*q(target_pose)).magnitude() > np.deg2rad(5):
-            raise RuntimeError('TCP is outside 5 mm / 5 degree arrival tolerance')
+        if np.linalg.norm(v(actual.pose)-v(target_pose)) > tolerance or (q(actual.pose).inv()*q(target_pose)).magnitude() > np.deg2rad(2):
+            raise RuntimeError('TCP is outside the task arrival tolerance')
+        if contact_pose is not None:
+            actual_contact = v(actual.pose)-q(actual.pose).as_matrix()[:, 2]*contact_depth
+            if np.linalg.norm(actual_contact-v(contact_pose)) > tolerance:
+                raise RuntimeError('15 mm contact zone is outside arrival tolerance')
         return actual

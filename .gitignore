@@ -32,6 +32,7 @@ Thumbs.db
 /data/point_clouds/*
 !/data/point_clouds/README.md
 /artifacts/stem_grasp/
+/artifacts/live_harvest/
 
 # Temporary / editor
 *.tmp

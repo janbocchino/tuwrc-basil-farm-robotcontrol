@@ -1,0 +1,11 @@
+StemGraspTarget target
+geometry_msgs/PoseStamped reached_tip_pose
+builtin_interfaces/Time closed_after
+bool simulated
+---
+bool verified
+bool simulated
+string target_id
+string scan_id
+builtin_interfaces/Time observed_at
+string evidence

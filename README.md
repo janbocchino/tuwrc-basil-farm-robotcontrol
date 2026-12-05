@@ -197,6 +197,11 @@ This branch includes an offline stem/leaf-attachment detector, provisional
 cutting/grasp poses, and an explicit MoveIt approach/close/retreat action.
 It uses the current robot and farm dimensions. Recorded clouds stay local.
 
+The live task now connects plant-station travel, fresh RGB-D capture, ordered
+nodes, a point 5 mm above N2, and a grip zone 15 mm behind the tips. See
+[Live workflow usage](docs/live_harvest_usage.md), including the complete mock
+demo (`./tools/harvest demo`) and remaining hardware readiness inputs.
+
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-perception.txt

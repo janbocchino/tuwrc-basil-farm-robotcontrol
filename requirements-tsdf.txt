@@ -1,0 +1,3 @@
+# Optional: required only when plant_capture enable_tsdf:=true.
+# Availability depends on platform/Python; raw RGB-D + union do not need it.
+open3d>=0.18

@@ -24,6 +24,8 @@ from sensor_msgs.msg import JointState
 from trajectory_msgs.msg import JointTrajectoryPoint
 from tuwrc_interfaces.action import GraspStem
 from tuwrc_interfaces.msg import StemGraspTarget
+from tuwrc_interfaces.srv import VerifyGrasp
+from rclpy.callback_groups import ReentrantCallbackGroup
 
 
 def main():
@@ -57,6 +59,18 @@ def main():
     assert wait(handle.get_result_async()).result.error_code == 0
     time.sleep(.15)
     names = ['rail_joint', '1', '2', '3', '4', '5', '6']
+    verification_calls = []
+    def negative_verification(request, response):
+        verification_calls.append(request.target.target_id)
+        response.verified = False
+        response.simulated = True
+        response.target_id = request.target.target_id
+        response.scan_id = request.target.scan_id
+        response.observed_at = node.get_clock().now().to_msg()
+        response.evidence = 'SIMULATION TEST: independent verifier reports no grasp'
+        return response
+    node.create_service(VerifyGrasp, '/harvest/verify_grasp', negative_verification,
+                        callback_group=ReentrantCallbackGroup())
     def target_at(rail):
         state = RobotState()
         state.joint_state.name = names
@@ -71,13 +85,23 @@ def main():
         target = StemGraspTarget()
         target.header.frame_id = 'world'; target.target_id = 'smoke_fk'; target.source_id = 'synthetic-current-URDF-FK'
         target.replay = True; target.selection_mode = 'synthetic'
+        target.station_id = 'plant_00'; target.scan_id = 'fk_fixture'
+        target.selection_rule = 'above_second_node_v1'; target.top_observed = True
+        target.above_node_clearance_m = .005; target.grasp_contact_depth_m = .015
+        target.position_uncertainty_m = .0005
         target.confidence, target.stem_diameter_m, target.jaw_opening_m = 1., .004, .017
+        contact = xyz-r[:, 2]*.015
+        target.cut_pose = copy.deepcopy(pose)
+        target.cut_pose.position.x, target.cut_pose.position.y, target.cut_pose.position.z = contact.tolist()
+        target.contact_poses = [copy.deepcopy(target.cut_pose)]
         target.node_pose = copy.deepcopy(pose)
-        target.node_pose.position.x, target.node_pose.position.y, target.node_pose.position.z = (xyz+r[:, 1]*.020).tolist()
+        target.node_pose.position.x, target.node_pose.position.y, target.node_pose.position.z = (contact-r[:, 1]*.005).tolist()
+        target.first_node_pose = copy.deepcopy(pose)
+        target.first_node_pose.position.x, target.first_node_pose.position.y, target.first_node_pose.position.z = (contact+r[:, 1]*.04).tolist()
         target.stem_tangent.x, target.stem_tangent.y, target.stem_tangent.z = r[:, 1].tolist()
         target.grasp_poses, target.pregrasp_poses = [pose], [pre]
         return target
-    def send(target, mode, cancel=False, retreat=False):
+    def send(target, mode, cancel=False, retreat=False, verify=False):
         state = {'handle': None, 'cancel_future': None}
         stages = []
         def feedback(msg):
@@ -85,7 +109,7 @@ def main():
             print('stage:', msg.feedback.stage, flush=True)
             if cancel and msg.feedback.stage == 'pregrasp' and state['handle']:
                 state['cancel_future'] = state['handle'].cancel_goal_async()
-        h = wait(client.send_goal_async(GraspStem.Goal(target=target, mode=mode, retreat=retreat),
+        h = wait(client.send_goal_async(GraspStem.Goal(target=target, mode=mode, retreat=retreat, require_verification=verify),
                                         feedback_callback=feedback))
         assert h.accepted, f'Unexpected rejection in {mode}'
         state['handle'] = h
@@ -102,8 +126,11 @@ def main():
         assert result.success and result.outcome == 'closure_commanded', result.message
         assert stages.index('approach') < stages.index('close') < stages.index('retreat')
         assert abs(current['6']) < .002
+        result, stages = send(target, 'mock', retreat=True, verify=True)
+        assert not result.success and verification_calls and 'verify' in stages
+        assert 'retreat' not in stages and abs(current['6']) < .002
         invalid = copy.deepcopy(target)
-        for p in list(invalid.grasp_poses)+list(invalid.pregrasp_poses):
+        for p in list(invalid.grasp_poses)+list(invalid.pregrasp_poses)+list(invalid.contact_poses)+[invalid.cut_pose, invalid.first_node_pose]:
             p.position.x += 10.
         invalid.node_pose.position.x += 10.
         result, stages = send(invalid, 'plan')
@@ -118,7 +145,7 @@ def main():
         response = wait(scene.call_async(request)).scene
         assert not any('_contact' in o.id or '_cloud' in o.id for o in response.world.collision_objects)
         assert not any(name.startswith('stem_grasp_smoke') for name in response.allowed_collision_matrix.entry_names)
-        print('PASS: plan-only, mock approach/closure/retreat, unreachable target, hardware rejection, cancellation, scene cleanup', flush=True)
+        print('PASS: plan-only, mock approach/closure/retreat, negative verification without retreat, unreachable target, hardware rejection, cancellation, scene cleanup', flush=True)
     finally:
         executor.shutdown(); node.destroy_node()
         if rclpy.ok(): rclpy.shutdown()

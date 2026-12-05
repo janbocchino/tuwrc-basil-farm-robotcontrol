@@ -4,8 +4,10 @@ Date: 2026-12-05. Branch: `codex/stem-cutpoint-grasp-plan`.
 
 This is the current target workflow. It supersedes the earlier requirement
 to choose any stem point below a leaf node in `stem_cutpoint_grasp_plan.md`.
-This change is a plan only; it does not change the implemented detector,
-motion code, calibration, or robot geometry.
+The software workflow is now implemented; see
+[usage, verification, and limitations](live_harvest_usage.md). Physical camera
+readiness and real-plant validation remain separate. This document records
+the design requirements rather than claiming production readiness.
 
 ## Requested production sequence
 
@@ -34,7 +36,7 @@ Camera mounting and calibration remain separate work. This software consumes
 their supplied transforms and readiness. Develop with the current geometry
 measurements; do not silently change measurements to make planning pass.
 
-## Gap from the code currently on this branch
+## Baseline before this implementation
 
 | Stage | Current implementation | Required continuation |
 | --- | --- | --- |
@@ -48,8 +50,9 @@ measurements; do not silently change measurements to make planning pass.
 
 The recorded-cloud detector is a reusable baseline. Its local attachment
 hypotheses are not yet reliable proof of the first and second biological nodes.
-The current raw Cloud1 identity-placement trial has no complete motion plan;
-that remains a failed trial, not a production-ready result.
+The earlier below-node raw Cloud1 identity-placement trial had no complete
+motion plan. It remains a failed historical trial, not a production result;
+the new rule rejects these exports before motion when node support is missing.
 
 ## 1. Add station configuration and a task controller
 
@@ -73,9 +76,9 @@ Owner: Robot Control and Shared System.
 - The YAML is not loaded by bringup and still has unset bench-to-world Y/Z
   and station readings. Its companion coordinate-system document contains
   older plan descriptions. Reconcile the docs and current farm model before
-  publishing station frames. In particular, the current hole-marker visual
-  height formula slopes oppositely to the tube described in that xacro;
-  do not treat marker disk poses as independently verified measurements.
+  publishing station frames. The cylinder/marker slope signs have now been
+  corrected to match the documented higher white end; do not treat marker
+  disk poses as independently verified physical measurements.
   Preserve measured dimensions and label derived world placement provisional.
 - Add a `HarvestPlant` task action and coordinator. Its stages are
   `move_to_observe → settle → capture → analyse → plan_grasp → approach →

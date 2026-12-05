@@ -22,8 +22,11 @@ def plant(leaves=True, inclined=False, gap=False):
     points = stem
     if leaves:
         x, y = np.meshgrid(np.arange(.002, .055, .001), np.arange(-.012, .013, .001))
-        leaf = np.column_stack((x.ravel(), y.ravel(), np.full(x.size, .20)))
-        points = np.vstack((points, leaf, leaf*[-1, 1, 1]))
+        leaves_at_nodes = []
+        for height in (.14, .20):
+            leaf = np.column_stack((x.ravel(), y.ravel(), np.full(x.size, height)))
+            leaves_at_nodes.extend((leaf, leaf*[-1, 1, 1]))
+        points = np.vstack((points, *leaves_at_nodes))
     rotation = Rotation.from_euler('y', 20 if inclined else 0, degrees=True).as_matrix()
     points = points @ rotation.T
     return points, np.tile([.3, .7, .2], (len(points), 1)), rotation
@@ -34,14 +37,14 @@ def config(**extra):
 
 
 @pytest.mark.parametrize('inclined', [False, True])
-def test_automatic_below_node_grasp(inclined):
+def test_automatic_above_second_node_grasp(inclined):
     xyz, rgb, rotation = plant(inclined=inclined)
     result, _ = detect(xyz, rgb, config())
     assert result['status'] == 'ok', result['reason']
     candidate = result['candidates'][0]
-    centre = rotation @ np.array([0, 0, .20-candidate['below_node_m']])
+    centre = rotation @ np.array([0, 0, .145])
     assert np.linalg.norm(np.array(candidate['point'])-centre) < .005
-    assert np.dot(np.array(candidate['node'])-candidate['point'], rotation[:, 2]) > .01
+    assert abs(np.dot(np.array(candidate['point'])-candidate['node'], rotation[:, 2])-.005) < .001
     assert candidate['selection_mode'] == 'automatic'
     assert candidate['poses']
 
@@ -49,7 +52,7 @@ def test_automatic_below_node_grasp(inclined):
 def test_no_leaf_is_not_an_automatic_target():
     xyz, rgb, _ = plant(leaves=False)
     result, _ = detect(xyz, rgb, config())
-    assert result['status'] == 'no_node'
+    assert result['status'] == 'insufficient_nodes'
     assert not result['candidates']
 
 
@@ -62,16 +65,16 @@ def test_flat_leaf_boundary_is_not_a_stem_grasp():
 
 def test_manual_node_is_explicit_and_needs_stem():
     xyz, rgb, _ = plant(leaves=False)
-    result, _ = detect(xyz, rgb, config(node_hints_m=[[0, 0, .20]]))
+    result, _ = detect(xyz, rgb, config(node_hints_m=[[0, 0, .14], [0, 0, .20]]))
     assert result['status'] == 'ok'
     assert all(c['selection_mode'] == 'annotated' for c in result['candidates'])
-    empty, _ = detect(xyz[:0], rgb[:0], config(node_hints_m=[[0, 0, .20]]))
+    empty, _ = detect(xyz[:0], rgb[:0], config(node_hints_m=[[0, 0, .14], [0, 0, .20]]))
     assert empty['status'] != 'ok'
 
 
 def test_occlusion_does_not_create_a_supported_cut():
     xyz, rgb, _ = plant(gap=True)
-    result, _ = detect(xyz, rgb, config(node_hints_m=[[0, 0, .20]]))
+    result, _ = detect(xyz, rgb, config(node_hints_m=[[0, 0, .14], [0, 0, .20]]))
     assert not result['candidates']
 
 

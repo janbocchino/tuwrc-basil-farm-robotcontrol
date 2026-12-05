@@ -1,0 +1,18 @@
+string station_id
+string scan_id
+builtin_interfaces/Time not_before
+bool reset
+geometry_msgs/Point roi_min
+geometry_msgs/Point roi_max
+---
+bool success
+string message
+string station_id
+string scan_id
+sensor_msgs/PointCloud2 cloud
+bool registration_verified
+bool simulated
+uint32 view_count
+string archive_dir
+float64 depth_error_bound_m
+float64 registration_error_bound_m

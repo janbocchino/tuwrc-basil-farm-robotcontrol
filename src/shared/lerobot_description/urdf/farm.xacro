@@ -46,8 +46,8 @@
 		<xacro:property name="pipe_left" value="${length + 0.15 - pipe_len * cos(slope)}" />
 		<xacro:property name="pipe_x" value="${pipe_left + (pipe_len / 2) * cos(slope)}" />
 		<xacro:property name="pipe_z" value="${z_black + (pipe_len / 2) * sin(slope)}" />
-		<!-- URDF pitch rotates the cylinder axis toward -X when positive, so the sign is flipped. -->
-		<xacro:property name="pipe_pitch" value="${slope - pi / 2}" />
+		<!-- Cylinder +Z points toward the black end; its -Z runs +X/up to white. -->
+		<xacro:property name="pipe_pitch" value="${-slope - pi / 2}" />
 
 		<link name="farm">
 			<!-- Bottom and top bars parallel to the rail. -->
@@ -159,7 +159,7 @@
 
 			<xacro:macro name="plant_hole" params="along">
 				<visual>
-					<origin xyz="${pipe_left + along * cos(slope) + pipe_r * sin(slope)} ${pipe_y} ${z_white - along * sin(slope) + pipe_r * cos(slope)}" rpy="0 0 0" />
+					<origin xyz="${pipe_left + along * cos(slope) - pipe_r * sin(slope)} ${pipe_y} ${z_black + along * sin(slope) + pipe_r * cos(slope)}" rpy="0 0 0" />
 					<geometry>
 						<cylinder radius="0.026" length="0.006" />
 					</geometry>

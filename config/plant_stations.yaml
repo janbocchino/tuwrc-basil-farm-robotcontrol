@@ -1,0 +1,13 @@
+# Observation tuning, not measured camera extrinsics. Plant XYZ comes from
+# docs/farm_layout.yaml hole offsets and the current runtime farm URDF.
+look_height_m: 0.16
+view_offsets_m:
+  - [0.0, 0.18, 0.0]
+  - [-0.045, 0.18, 0.025]
+  - [0.045, 0.18, 0.025]
+roi_min_offset_m: [-0.10, -0.10, 0.015]
+roi_max_offset_m: [0.10, 0.10, 0.40]
+settle_seconds: 0.7
+above_node_clearance_m: 0.005
+grasp_contact_depth_m: 0.015
+max_views: 3

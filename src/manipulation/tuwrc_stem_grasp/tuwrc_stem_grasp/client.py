@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 from pathlib import Path
 import threading
@@ -17,6 +18,8 @@ from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import PointCloud2, PointField
+from std_msgs.msg import Header
+from tuwrc_stem_targets.ros_support import target_from_detection
 from visualization_msgs.msg import Marker, MarkerArray
 from tuwrc_interfaces.action import GraspStem
 from tuwrc_interfaces.msg import StemGraspTarget
@@ -48,24 +51,11 @@ def obstacle_voxels(xyz, point, tangent, diameter, size=.006):
 def from_report(report, index, cloud_override=None, mock_world=False, translation=(0, 0, 0)):
     if report.get('status') != 'ok' or report.get('units') != 'm':
         raise ValueError('Report contains no valid metre-scale target')
-    candidate = report['candidates'][index]
+    if report.get('schema_version') != 2:
+        raise ValueError('Regenerate this report with the current above-N2 detector')
     shift = np.asarray(translation, dtype=float)
     if not np.isfinite(shift).all() or (np.any(shift) and not mock_world):
         raise ValueError('Translation is available only with explicit mock-world placement')
-    target = StemGraspTarget()
-    target.header.frame_id = 'world' if mock_world else report['frame_id']
-    target.target_id = report['source']['sha256'][:8]+'_'+candidate['id']+'_'+uuid.uuid4().hex[:6]
-    target.source_id = report['source']['sha256']
-    target.replay, target.registration_verified = True, False
-    target.selection_mode = candidate['selection_mode']
-    target.node_pose = make_pose(dict(position=candidate['node'], orientation_xyzw=[0, 0, 0, 1]), shift)
-    tangent = unit(candidate['tangent'])
-    target.stem_tangent.x, target.stem_tangent.y, target.stem_tangent.z = tangent.tolist()
-    target.stem_diameter_m = float(candidate['diameter_m'])
-    target.confidence = float(candidate['confidence'])
-    target.jaw_opening_m = float(candidate['jaw_opening_m'])
-    target.grasp_poses = [make_pose(pair['grasp'], shift) for pair in candidate['poses']]
-    target.pregrasp_poses = [make_pose(pair['pregrasp'], shift) for pair in candidate['poses']]
     options = [Path(cloud_override)] if cloud_override else [Path(report['source']['path']),
                                                          Path('data/point_clouds')/report['source']['file']]
     path = next((p for p in options if p.is_file()), None)
@@ -76,11 +66,18 @@ def from_report(report, index, cloud_override=None, mock_world=False, translatio
     if declared not in ('m', 'mm'):
         raise ValueError('Source cloud has no declared units')
     xyz = xyz*(.001 if declared == 'mm' else 1)+shift
-    target.obstacle_size_m = .006
-    centres = obstacle_voxels(xyz, np.array(candidate['point'])+shift, tangent,
-                              target.stem_diameter_m, target.obstacle_size_m)
-    target.obstacle_centers = [Point(x=float(p[0]), y=float(p[1]), z=float(p[2])) for p in centres]
+    shifted = copy.deepcopy(report)
+    for candidate in shifted['candidates']:
+        for key in ('point', 'node', 'first_node'):
+            candidate[key] = (np.array(candidate[key])+shift).tolist()
+        for pair in candidate['poses']:
+            for key in ('grasp', 'pregrasp', 'contact'):
+                pair[key]['position'] = (np.array(pair[key]['position'])+shift).tolist()
+    header = Header(frame_id='world' if mock_world else report['frame_id'])
+    target = target_from_detection(shifted, xyz, header, 'recorded', 'replay_'+uuid.uuid4().hex[:12],
+                                   report['source']['sha256'], True, False, index)
     return target, xyz, rgb
+
 
 
 def publish_debug(node, target, xyz, rgb):
