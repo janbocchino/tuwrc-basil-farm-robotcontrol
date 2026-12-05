@@ -29,6 +29,30 @@ The test covers plan-only without movement, a connected simulated grasp and
 retreat, negative verification, cancellation, stale/empty input, and the
 documented pipe slope. Motion-only tests are in `tests/ros_stem_grasp_smoke.py`.
 
+## Record a short mock video
+
+With the same mock bringup running and no separate harvest server, record one
+successful cycle inside the ROS environment:
+
+```bash
+python3 tests/ros_live_harvest_smoke.py --demo-only \
+  --record artifacts/live_harvest/demo/motion.json
+```
+
+Then render on a host with NumPy, SciPy, Matplotlib, and `ffmpeg`:
+
+```bash
+python3 tools/render-harvest-demo.py artifacts/live_harvest/demo/motion.json
+```
+
+The 24-second MP4 and contact still are written beside the ignored trace.
+The renderer replays recorded mock joint states with current URDF meshes;
+stationary planning time and motion are compressed per stage. The synthetic
+thin-leaf plant is the RGB-D test fixture. A labelled severing effect illustrates
+the desired cut; it is not implemented cutter actuation or contact physics.
+The recorded closure, independent mock verification, and retreat are actual
+workflow results. The renderer makes no ROS or hardware connection.
+
 ## Live adapters and stations
 
 Start the normal robot bringup separately, then:
