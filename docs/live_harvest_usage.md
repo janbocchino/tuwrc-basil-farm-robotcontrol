@@ -67,8 +67,45 @@ Stations `plant_00` through `plant_04` are derived from the documented hole
 offsets and current expanded farm URDF. `config/plant_stations.yaml` defines
 view standoffs, look height, extra views, ROI offsets, and settling. It does
 not invent new measured plant XYZ values. World placement remains provisional.
-The farm cylinder/marker signs now match the documented 55 mm rise toward the
-white end; measured dimensions, arm origins, limits, and calibration are unchanged.
+From the arm side facing the pipe, the right (white) end is 55 mm higher.
+The longer overhang is on the left (150 mm), and the right is about 49 mm.
+Here right is world -X; firmware rail switch names describe rail travel,
+not screen directions. The cap-to-switch assumption was corrected following
+the user's 2026-12-08 clarification. All five hole visuals and live station
+coordinates follow the named black-to-white pipe direction. Measured lengths,
+arm origins, limits, and calibration are unchanged.
+
+## Pipe collision guard
+
+Every harvest planner installs the farm geometry from the expanded URDF and
+checks that MoveIt retained its dimensions, transform, and world frame. The
+pipe is a **solid cylinder**, inflated by 5 mm radially and at both ends;
+its interior is forbidden too. Farm contact is explicitly disabled in the
+allowed-collision matrix, including after target scene cleanup.
+
+Whole-robot collision checks sample between trajectory points at no more
+than 1 mm of rail/jaw travel or 0.01 radians per arm joint. Observation travel,
+pregrasp, approach, jaw motion, and closed-jaw retreat are checked. Arm/rail
+paths are checked again against the current scene and actual starting feedback
+immediately before execution.
+An obstructed target or path is rejected; no controller goal is sent for that
+path. This covers the harvest action flow; direct low-level controller goals
+do not go through MoveIt.
+
+The old video disabled 3-D depth sorting, which could draw the arm over the
+pipe regardless of depth. Its 1,710 recorded states passed a whole-robot
+MoveIt collision audit; an independently constructed pose inside the pipe was
+rejected. The corrected renderer restores depth sorting and uses an arm-side
+view to show the slope without perspective ambiguity. Check a new recording:
+
+```bash
+python3 tests/ros_audit_harvest_trace.py artifacts/live_harvest/demo/motion.json \
+  --output artifacts/live_harvest/demo/collision-audit.json
+```
+
+The audit requires the matching mock model. It checks every recorded state,
+rejects an intentional pipe intersection, and verifies that a sparse path
+with legal endpoints but a blocked middle is rejected before execution.
 
 Launch arguments `depth_topic`, `color_topic`, and `info_topic` select actual
 registered/rectified streams. Defaults are `/camera/depth/image_raw`,

@@ -12,11 +12,11 @@
 		The near long bar is 19 cm beyond the pipe-side face of the nearer
 		gold rail. That face is at world y = -0.09 in the current rail mesh.
 		The two posts nearer the rail are not on the bench. Only the rear
-		posts stand. 		The zero end is the black cap and the left switch. That
-		end of the tube is the low one, 22 cm above the near bar. The white
-		cap is the right end and is the high one, 27.5 cm, so water runs
-		back to the left. The measured 15 cm stick-out is past the right
-		end of the bar; the left end takes the rest. The rear top bar stays level.
+		posts stand. From the ARM SIDE looking at the pipe, screen right is
+		world -X and screen left is world +X. The black cap on the viewer's
+		left is low (22 cm above the bar), and the white cap on the viewer's
+		right is high (27.5 cm). The left overhang is 15 cm; the right takes
+		the remainder. Firmware switch names do not define this viewing direction.
 		The near side of the tube sits directly above the near long bar.
 	-->
 	<xacro:macro name="farm_scene" params="parent">
@@ -42,12 +42,13 @@
 		<xacro:property name="z_black" value="${profile + 0.22 - pipe_r}" />
 		<xacro:property name="z_white" value="${profile + 0.275 - pipe_r}" />
 		<xacro:property name="slope" value="${asin((z_white - z_black) / pipe_len)}" />
-		<!-- Measured 15 cm stick-out is past the right end. Left end takes the rest. -->
+		<!-- Arm-view LEFT is local +X: 15 cm beyond the +X frame end. -->
 		<xacro:property name="pipe_left" value="${length + 0.15 - pipe_len * cos(slope)}" />
+		<xacro:property name="pipe_black_x" value="${length + 0.15}" />
 		<xacro:property name="pipe_x" value="${pipe_left + (pipe_len / 2) * cos(slope)}" />
 		<xacro:property name="pipe_z" value="${z_black + (pipe_len / 2) * sin(slope)}" />
-		<!-- Cylinder +Z points toward the black end; its -Z runs +X/up to white. -->
-		<xacro:property name="pipe_pitch" value="${-slope - pi / 2}" />
+		<!-- Cylinder +Z runs from black to white: -X and UP. -->
+		<xacro:property name="pipe_pitch" value="${slope - pi / 2}" />
 
 		<link name="farm">
 			<!-- Bottom and top bars parallel to the rail. -->
@@ -146,8 +147,8 @@
 				<material name="aluminium" />
 			</visual>
 
-			<!-- Tube rises 5.5 cm from the black cap to the white cap. -->
-			<visual>
+			<!-- Tube rises 5.5 cm toward the arm-view RIGHT / white cap. -->
+			<visual name="farm_pipe">
 				<origin xyz="${pipe_x} ${pipe_y} ${pipe_z}" rpy="0 ${pipe_pitch} 0" />
 				<geometry>
 					<cylinder radius="${pipe_r}" length="${pipe_len}" />
@@ -157,9 +158,20 @@
 				</material>
 			</visual>
 
-			<xacro:macro name="plant_hole" params="along">
-				<visual>
-					<origin xyz="${pipe_left + along * cos(slope) - pipe_r * sin(slope)} ${pipe_y} ${z_black + along * sin(slope) + pipe_r * cos(slope)}" rpy="0 0 0" />
+			<visual name="black_cap">
+				<origin xyz="${pipe_black_x} ${pipe_y} ${z_black}" rpy="0 ${pipe_pitch} 0" />
+				<geometry><cylinder radius="${pipe_r}" length="0.002" /></geometry>
+				<material name="cap_black"><color rgba="0.04 0.04 0.05 1" /></material>
+			</visual>
+			<visual name="white_cap">
+				<origin xyz="${pipe_left} ${pipe_y} ${z_white}" rpy="0 ${pipe_pitch} 0" />
+				<geometry><cylinder radius="${pipe_r}" length="0.002" /></geometry>
+				<material name="cap_white"><color rgba="0.95 0.95 0.95 1" /></material>
+			</visual>
+
+			<xacro:macro name="plant_hole" params="id along">
+				<visual name="plant_hole_${id}">
+					<origin xyz="${pipe_black_x - along * cos(slope) + pipe_r * sin(slope)} ${pipe_y} ${z_black + along * sin(slope) + pipe_r * cos(slope)}" rpy="0 ${slope} 0" />
 					<geometry>
 						<cylinder radius="0.026" length="0.006" />
 					</geometry>
@@ -168,11 +180,11 @@
 					</material>
 				</visual>
 			</xacro:macro>
-			<xacro:plant_hole along="0.17" />
-			<xacro:plant_hole along="0.37" />
-			<xacro:plant_hole along="0.57" />
-			<xacro:plant_hole along="0.77" />
-			<xacro:plant_hole along="0.98" />
+			<xacro:plant_hole id="00" along="0.17" />
+			<xacro:plant_hole id="01" along="0.37" />
+			<xacro:plant_hole id="02" along="0.57" />
+			<xacro:plant_hole id="03" along="0.77" />
+			<xacro:plant_hole id="04" along="0.98" />
 
 			<inertial>
 				<mass value="0.5" />

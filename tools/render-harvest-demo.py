@@ -167,8 +167,10 @@ def main():
     detail = fig.add_axes([.62, .32, .36, .44], projection='3d', facecolor=BG)
     for ax in (wide, detail):
         ax.set_axis_off(); ax.set_proj_type('ortho'); ax.view_init(elev=22, azim=-62)
-    wide.set(xlim=(-.48, .24), ylim=(-.40, .12), zlim=(-.06, .55))
-    wide.set_box_aspect((.72, .52, .61)); wide.view_init(elev=30, azim=30)
+    wide.set(xlim=(-.58, .66), ylim=(-.70, .12), zlim=(-.06, .60))
+    # From the arm (+Y) facing the pipe (-Y): world -X appears RIGHT.
+    # Looking squarely across X removes perspective-induced apparent slope.
+    wide.set_box_aspect((1.24, .82, .66)); wide.view_init(elev=10, azim=90)
     detail.set(xlim=(contact[0]-.065, contact[0]+.065), ylim=(contact[1]-.065, contact[1]+.065), zlim=(contact[2]-.060, contact[2]+.090))
     detail.set_box_aspect((.13, .13, .15)); detail.view_init(elev=24, azim=48)
     groups = []
@@ -187,8 +189,8 @@ def main():
         line, = ax.plot([], [], [], color=GREEN, linewidth=3)
         leaves = Poly3DCollection([], facecolors=GREEN, alpha=.9, linewidths=0)
         ax.add_collection3d(leaves)
-        # Draw contact markers over the surfaces so fingers cannot hide them.
-        ax.computed_zorder = False
+        # Keep normal 3-D depth sorting. Disabling it made arm parts appear
+        # in front of the pipe even when their recorded pose was behind it.
         ax.scatter(*contact, s=60 if ax == detail else 35, c=RED, marker='x', depthshade=False, zorder=20)
         plant_artists.append((line, leaves))
     for key, label in [('first_node_pose', 'N1'), ('node_pose', 'N2')]:
@@ -199,6 +201,13 @@ def main():
     detail.plot(*cut_line.T, color=RED, linewidth=2, zorder=20)
     fig.text(.045, .93, 'From plant station to cutting point', color=TEXT, fontsize=24, weight='bold')
     fig.text(.045, .885, 'RECORDED MOCK MOTION  /  current robot geometry  /  synthetic plant', color=BLUE, fontsize=11)
+    fig.text(.045, .825, 'ARM-SIDE VIEW   |   left overhang 150 mm   |   right overhang ~49 mm', color=MUTED, fontsize=10)
+    farm_transform = model.fk({})['farm']
+    for name, label in [('black_cap', 'LEFT / low'), ('white_cap', 'RIGHT / high')]:
+        visual = model.root.find(f"link[@name='farm']/visual[@name='{name}']")
+        if visual is not None:
+            center = (farm_transform @ origin(visual.find('origin')))[:3, 3]
+            wide.text(*(center+[0, 0, .090]), label, color=TEXT, fontsize=9, ha='center')
     fig.text(.65, .80, 'Contact view', color=TEXT, fontsize=16)
     fig.text(.65, .765, '5 mm above N2  |  15 mm behind tips', color=MUTED, fontsize=11)
     stage_label = fig.text(.045, .17, '', color=TEXT, fontsize=18, weight='bold')

@@ -41,6 +41,7 @@ from tuwrc_stem_grasp.coordinator import HarvestCoordinator
 from tuwrc_stem_grasp_planner.stations import station_table
 from tuwrc_stem_grasp_planner.scene import farm_primitives
 from harvest_fixture import plant_geometry, camera_at, render
+from farm_model_checks import check_farm_model
 
 
 def wait(future, timeout=300):
@@ -161,6 +162,8 @@ def main():
         before=dict(state);result,_=run('plan')
         assert result.success and result.outcome=='observation_plan_ready',result.message
         assert capture.scan.views==0 and all(abs(state[n]-v)<1e-8 for n,v in before.items())
+        layout=yaml.safe_load(Path('docs/farm_layout.yaml').read_text())
+        check_farm_model(coordinator.planner.urdf, layout, config)
         recording['start'] = time.monotonic()
         result,stages=run()
         assert result.success and result.grasp_verified,result.message
@@ -180,12 +183,11 @@ def main():
         if args.demo_only:
             return
         first_scan=result.scan_id
-        layout=yaml.safe_load(Path('docs/farm_layout.yaml').read_text())
         nominal=station_table(coordinator.planner.urdf,layout,config)
         assert len(nominal)==5 and nominal['plant_04']['plant'][2]>nominal['plant_00']['plant'][2]
         pipes=[(dims,m) for kind,dims,m in farm_primitives(coordinator.planner.urdf) if kind=='cylinder' and dims[0]>.5]
         (length,radius),matrix=pipes[0];axis=matrix[:3,2]
-        if axis[0]<0:axis=-axis
+        if axis[0]>0:axis=-axis
         endpoints=np.array([matrix[:3,3]-axis*length/2,matrix[:3,3]+axis*length/2])
         assert abs(endpoints[1,2]-endpoints[0,2]-.055)<.0001,'Model must rise 55 mm toward the white end'
         result,_=run(cancel=True);assert result.outcome=='cancelled' and result.scan_id!=first_scan

@@ -1,6 +1,8 @@
 """Nominal plant locations from documented holes and the current expanded URDF."""
 import numpy as np
+import xml.etree.ElementTree as ET
 from .scene import farm_primitives
+from .scene import origin_matrix
 from tuwrc_stem_targets.geometry import grasp_rotation, pose, unit
 
 
@@ -12,12 +14,21 @@ def station_table(urdf, layout, settings):
     (length, radius), transform = pipes[0]
     if not np.isclose(length, layout['pipe']['length_mm']*.001, atol=.001):
         raise ValueError('Documented and model pipe lengths disagree')
-    axis = transform[:3, 2].copy()
-    if axis[0] < 0:
-        axis *= -1
+    # Cap names define direction, independently of camera view or rail switches.
+    root = ET.fromstring(urdf)
+    base = origin_matrix(root.find("joint[@name='world_to_farm']/origin"))
+    caps = []
+    for name in ('black_cap', 'white_cap'):
+        visual = root.find(f"link[@name='farm']/visual[@name='{name}']")
+        if visual is None:
+            raise ValueError(f'Current farm model lacks explicit {name} geometry')
+        caps.append((base @ origin_matrix(visual.find('origin')))[:3, 3])
+    black, white = caps
+    axis = unit(white-black)
+    if not np.isclose(np.linalg.norm(white-black), length, atol=.0001):
+        raise ValueError('Pipe cap separation disagrees with pipe length')
     up = np.array([0., 0, 1])
     crown = unit(up-axis*np.dot(up, axis))*radius
-    black = transform[:3, 3]-axis*length/2
     stations = {}
     for row in layout['holes']['holders']:
         distance = row['x_from_black_cap_mm']*.001

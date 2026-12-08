@@ -1,5 +1,6 @@
 # Bench measurement sheet for the pipe and the plant holes.
-# Not loaded by any launch file yet. Fill the nulls, leave the keys alone.
+# Read by the live harvest station builder. Absolute bench readings still
+# contain nulls; current world placement is provisional.
 #
 # Units: millimetres and degrees. Write the tape reading, not a converted
 # robot coordinate. Use a dot for decimals (184.5). Delete hole rows you do
@@ -19,7 +20,7 @@ datum:
   mark_s_description: "left corner of the carriage"  # which carriage corner the tape lines up with
   # Stand at the left switch and look toward the right switch.
   # Which pipe end is in front of you? "black_cap" (reservoir) or "white_cap".
-  pipe_end_toward_right_switch: white_cap
+  pipe_end_toward_right_switch: black_cap
 
 # Blue tube.
 # Tape reading was 115 mm. The printed saddles are cut at radius 55 mm,
@@ -30,9 +31,10 @@ pipe:
   nominal_outer_diameter_mm: 110       # PipeHolder.STEP and Top_v2.STEP, saddle R55
   saddle_radius_mm: 55
   length_mm: 1065                      # black cap face to white cap face, 106.5 cm
-  # Measured 15 cm stick-out is past the right end of the 86.5 cm bar.
-  # The left end takes the rest of (tube length - frame length).
-  x_stickout_right_mm: 150
+  # ARM-SIDE view, facing the pipe: left = world +X, right = world -X.
+  # User correction 2026-12-08: longer overhang LEFT; high end RIGHT.
+  x_stickout_left_mm: 150
+  x_stickout_right_mm: 48.579         # remaining horizontal length (about 49 mm)
   x_black_cap_from_frame_left_mm: null
   # Top of the tube above the top of the near long bar.
   top_above_near_bar_black_mm: 220

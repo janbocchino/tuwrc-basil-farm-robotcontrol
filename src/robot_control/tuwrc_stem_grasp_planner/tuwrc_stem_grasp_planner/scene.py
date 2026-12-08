@@ -22,6 +22,8 @@ def farm_primitives(urdf):
     primitives = []
     for visual in farm.findall('visual'):
         geometry = visual.find('geometry')
+        if geometry is None:
+            continue
         shape = geometry.find('box')
         if shape is not None:
             kind, dimensions = 'box', [float(v) for v in shape.get('size').split()]

@@ -50,8 +50,19 @@ world
 - +Y points from the tube toward the rails, toward the side you stand on.
   The tube therefore has a negative Y.
 
-`pipe` has the same axis directions. Its origin is the tube centerline at the
-black cap. +X points toward the white cap and the right switch.
+The arm-side viewing direction is from positive Y toward the pipe (negative Y).
+In that view, **right is world -X and left is world +X**. Firmware `lm_left` /
+`lm_right` still label increasing rail travel; they are not image directions.
+As corrected by the user on 2026-12-08, the black cap is on the arm-view left
+and low (220 mm above the bar), and the white cap is on the right and high
+(275 mm). The left overhang is 150 mm and the right is about 49 mm. The prior
+description assumed the opposite cap-to-switch correspondence.
+
+Distances along `pipe` start at the black cap and increase toward the white
+cap, which runs toward **world -X and upward** in the current model. Live
+station construction derives that direction from the named cap geometry,
+without assuming a sign for world X. Hole IDs and their measured distances
+from the black cap remain unchanged; their world coordinates follow the pipe.
 
 The white holders slide on the aluminium extrusion, and the two ends are
 different heights so the water flows. The tube pose is therefore one editable
@@ -61,8 +72,9 @@ tilting the tube means updating the pipe pose. All five plant frames move
 with it. The hole distances stay as they are.
 
 `plant_XX` sits at the centre of hole XX on the outer surface of the tube.
-+Z points out of the hole. With the holes on the crown and no roll, that is
-straight up.
++Z points out of the hole. In the current model, a crown hole's outward normal
+is perpendicular to the pipe axis and tilts with its pitch; with zero pitch
+and roll it points straight up.
 
 `plant_XX_rim` sits at the centre of the pink rim, `rim_above_tube_mm` above
 `plant_XX`. That is the point a later motion would aim at. An empty hole

@@ -97,14 +97,18 @@ def test_skeleton_exposes_gaps_instead_of_fabricating_observations():
     assert not path['observed'].all()
 
 
-def test_station_positions_use_documented_holes_and_pipe_direction():
-    xml = '''<robot><link name="farm"><visual><origin xyz="0.5 0 0.3" rpy="0 1.57079632679 0"/>
-    <geometry><cylinder length="1" radius=".055"/></geometry></visual></link>
+@pytest.mark.parametrize('direction', [1, -1])
+def test_station_positions_use_documented_holes_and_pipe_direction(direction):
+    black, white = (1-direction)/2, (1+direction)/2
+    xml = f'''<robot><link name="farm"><visual><origin xyz="0.5 0 0.3" rpy="0 1.57079632679 0"/>
+    <geometry><cylinder length="1" radius=".055"/></geometry></visual>
+    <visual name="black_cap"><origin xyz="{black} 0 .3"/></visual>
+    <visual name="white_cap"><origin xyz="{white} 0 .3"/></visual></link>
     <joint name="world_to_farm"><parent link="world"/><origin xyz="0 -0.3 0"/></joint></robot>'''
     layout = dict(pipe=dict(length_mm=1000), holes=dict(holders=[dict(id=0,x_from_black_cap_mm=200),
                   dict(id=1,x_from_black_cap_mm=400)]), cup=dict(rim_above_tube_mm=2))
     settings = dict(view_offsets_m=[[0,.18,0]], look_height_m=.16,
                     roi_min_offset_m=[-.1,-.1,0], roi_max_offset_m=[.1,.1,.4])
     stations = station_table(xml, layout, settings)
-    np.testing.assert_allclose(stations['plant_00']['plant'], [.2,-.3,.357], atol=1e-8)
-    assert stations['plant_01']['plant'][0]-stations['plant_00']['plant'][0] == pytest.approx(.2)
+    np.testing.assert_allclose(stations['plant_00']['plant'], [black+direction*.2,-.3,.357], atol=1e-8)
+    assert stations['plant_01']['plant'][0]-stations['plant_00']['plant'][0] == pytest.approx(direction*.2)

@@ -26,6 +26,9 @@ from shape_msgs.msg import SolidPrimitive
 from trajectory_msgs.msg import JointTrajectoryPoint
 
 from .scene import farm_primitives
+from .path_sampling import joint_samples
+
+PIPE_CLEARANCE_M = .005
 
 JOINTS = ['rail_joint', '1', '2', '3', '4', '5', '6']
 
@@ -170,6 +173,10 @@ class MoveItClient:
         farm.header.frame_id = 'world'
         farm.operation = CollisionObject.ADD
         for kind, dims, matrix in farm_primitives(self.urdf):
+            # A solid volume excludes the inside of the pipe too. Inflate both
+            # ends and the radius, using the exact same transform as its visual.
+            if kind == 'cylinder' and dims[0] > .5:
+                dims = [dims[0]+2*PIPE_CLEARANCE_M, dims[1]+PIPE_CLEARANCE_M]
             primitive = SolidPrimitive(type=SolidPrimitive.BOX if kind == 'box' else SolidPrimitive.CYLINDER,
                                        dimensions=dims)
             farm.primitives.append(primitive)
@@ -180,6 +187,40 @@ class MoveItClient:
             farm.primitive_poses.append(pose)
         scene.world.collision_objects.append(farm)
         self.apply(scene)
+        # A stale/misconfigured ACM must never permit contact with the farm.
+        request = GetPlanningScene.Request()
+        request.components.components = (PlanningSceneComponents.ALLOWED_COLLISION_MATRIX |
+                                         PlanningSceneComponents.WORLD_OBJECT_GEOMETRY)
+        actual = self.call(self.scene_service, request).scene
+        installed = next((o for o in actual.world.collision_objects if o.id == farm.id), None)
+        if (installed is None or len(installed.primitives) != len(farm.primitives)
+                or len(installed.primitive_poses) != len(farm.primitive_poses)):
+            raise RuntimeError('Farm no-go geometry was not installed')
+        if installed.header.frame_id != 'world':
+            raise RuntimeError('Farm no-go geometry has the wrong frame')
+        for expected, observed, ep, op in zip(farm.primitives, installed.primitives,
+                farm.primitive_poses, installed.primitive_poses):
+            xyz = lambda p: [p.position.x, p.position.y, p.position.z]
+            quat = lambda p: [p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w]
+            if (expected.type != observed.type or not np.allclose(expected.dimensions, observed.dimensions, atol=1e-8)
+                    or not np.allclose(xyz(ep), xyz(op), atol=1e-8)
+                    or not np.isclose(abs(np.dot(quat(ep), quat(op))), 1., atol=1e-8)):
+                raise RuntimeError('Farm no-go geometry differs from the current model')
+        acm = actual.allowed_collision_matrix
+        for name in [farm.id]+[link.get('name') for link in root.findall('link')]:
+            if name not in acm.entry_names:
+                n = len(acm.entry_names); acm.entry_names.append(name)
+                for row in acm.entry_values: row.enabled.append(False)
+                acm.entry_values.append(AllowedCollisionEntry(enabled=[False]*(n+1)))
+        index = acm.entry_names.index(farm.id)
+        for i, row in enumerate(acm.entry_values):
+            row.enabled[index] = False
+            acm.entry_values[index].enabled[i] = False
+        if farm.id in acm.default_entry_names:
+            acm.default_entry_values[acm.default_entry_names.index(farm.id)] = False
+        else:
+            acm.default_entry_names.append(farm.id); acm.default_entry_values.append(False)
+        self.apply(PlanningScene(is_diff=True, allowed_collision_matrix=acm))
 
     def apply(self, scene, cleanup=False):
         response = self.call(self.apply_service, ApplyPlanningScene.Request(scene=scene), cancellable=not cleanup)
@@ -310,7 +351,21 @@ class MoveItClient:
             detail = getattr(response.error_code, 'message', '')
             raise RuntimeError(f'Pregrasp planning failed: MoveIt {response.error_code.val} {detail}')
         self.check_trajectory(response.trajectory)
+        self.check_collision_path(response.trajectory, start)
         return response.trajectory
+
+    def check_collision_path(self, trajectory, start):
+        """Check the whole robot, including interpolated controller positions."""
+        path = trajectory.joint_trajectory
+        initial = dict(zip(start.joint_state.name, start.joint_state.position))
+        for index, values in enumerate(joint_samples(initial, path.joint_names,
+                [point.positions for point in path.points])):
+            state = copy.deepcopy(start)
+            state.joint_state.position = [values[n] for n in state.joint_state.name]
+            response = self.call(self.validity_service, GetStateValidity.Request(robot_state=state))
+            if not response.valid:
+                contacts = ', '.join(f'{c.contact_body_1}/{c.contact_body_2}' for c in response.contacts[:3])
+                raise RuntimeError(f'Whole-robot path collides at sample {index}: {contacts}')
 
     def cartesian(self, pose, start):
         request = GetCartesianPath.Request()
@@ -330,6 +385,7 @@ class MoveItClient:
         if response.error_code.val != 1 or response.fraction < .9999:
             raise RuntimeError(f'Incomplete Cartesian approach: {response.fraction:.3f}, code {response.error_code.val}')
         self.check_trajectory(response.solution)
+        self.check_collision_path(response.solution, start)
         # Independent jump check also covers older service implementations.
         traj = response.solution.joint_trajectory
         delta = np.abs(np.diff(np.asarray([p.positions for p in traj.points]), axis=0))
@@ -382,6 +438,7 @@ class MoveItClient:
                 if not response.valid:
                     raise RuntimeError('Closed-jaw retreat collides with the current scene')
             self.check_trajectory(retreat_trajectory)
+            self.check_collision_path(retreat_trajectory, after_grasp)
         display = DisplayTrajectory(trajectory_start=start, trajectory=[pre, approach])
         if retreat_trajectory:
             display.trajectory.append(retreat_trajectory)
@@ -390,6 +447,9 @@ class MoveItClient:
 
     def execute(self, trajectory, expected_start):
         self.check_start(expected_start)
+        # Revalidate against the current scene immediately before sending it.
+        self.check_trajectory(trajectory)
+        self.check_collision_path(trajectory, self.state())
         goal = ExecuteTrajectory.Goal(trajectory=trajectory)
         # Jazzy's execution manager compares this vector with std::includes,
         # which requires sorted names when controller management is disabled.
@@ -413,6 +473,14 @@ class MoveItClient:
     def jaw(self, opening):
         if not 0 <= opening <= .017:
             raise ValueError('Jaw opening outside current model range')
+        start = self.state()
+        current = dict(zip(start.joint_state.name, start.joint_state.position))
+        for values in joint_samples(current, ['6'], [[opening]]):
+            state = copy.deepcopy(start)
+            state.joint_state.position = [values[n] for n in state.joint_state.name]
+            response = self.call(self.validity_service, GetStateValidity.Request(robot_state=state))
+            if not response.valid:
+                raise RuntimeError('Jaw sweep collides with the current scene')
         goal = FollowJointTrajectory.Goal()
         goal.trajectory.joint_names = ['6']
         goal.trajectory.points = [JointTrajectoryPoint(positions=[opening], time_from_start=Duration(sec=2))]

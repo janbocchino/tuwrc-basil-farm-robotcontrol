@@ -49,8 +49,8 @@ def main():
     client = ActionClient(node, GraspStem, '/grasp_stem'); assert client.wait_for_server(timeout_sec=5)
     arm = ActionClient(node, FollowJointTrajectory, '/six_motor_controller/follow_joint_trajectory')
     assert arm.wait_for_server(timeout_sec=5)
-    # Default zero posture intersects the current farm visual/collision scene.
-    # Seed the MOCK ONLY with the repository's existing measured home posture.
+    # Seed the MOCK ONLY with the repository's existing measured home posture
+    # for repeatable planning. This raw fixture setup is outside the task flow.
     seed = FollowJointTrajectory.Goal()
     seed.trajectory.joint_names = ['1', '2', '3', '4', '5', '6']
     seed.trajectory.points = [JointTrajectoryPoint(positions=[.0107, -1.5616, 1.5447, .0123, 2.3363, .017],

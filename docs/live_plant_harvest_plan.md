@@ -77,7 +77,9 @@ Owner: Robot Control and Shared System.
   and station readings. Its companion coordinate-system document contains
   older plan descriptions. Reconcile the docs and current farm model before
   publishing station frames. The cylinder/marker slope signs have now been
-  corrected to match the documented higher white end; do not treat marker
+  corrected to match the higher white end on the arm-view right (-X), with
+  the longer 150 mm overhang on the arm-view left (+X). Hole heights and
+  station coordinates follow that cap direction; do not treat marker
   disk poses as independently verified physical measurements.
   Preserve measured dimensions and label derived world placement provisional.
 - Add a `HarvestPlant` task action and coordinator. Its stages are
