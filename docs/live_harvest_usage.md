@@ -56,12 +56,22 @@ workflow results. The renderer makes no ROS or hardware connection.
 ### Launch-style 3-D presentation
 
 For a 32-second 1080p/30 fps video with an orbiting camera, a smooth push-in,
-a gradual depth-of-field transition,
-a full basil presentation plant, and a persistent contact close-up:
+depth of field, a full upright basil plant, and a persistent contact close-up,
+first record the upright fixture in the mock ROS environment:
+
+```bash
+python3 tests/ros_live_harvest_smoke.py --upright --demo-only \
+  --record artifacts/live_harvest/demo/upright-motion.json
+```
+
+This target is centred above hole 3, with a vertical stem and the contact point
+100 mm above the hole. Its FK is checked against the live model before task
+execution. The fixture camera renders fresh depth/colour of that upright stem.
+Then render on the host:
 
 ```bash
 python3 -m pip install -r requirements-demo.txt
-python3 tools/render-harvest-launch.py artifacts/live_harvest/demo/motion.json
+python3 tools/render-harvest-launch.py artifacts/live_harvest/demo/upright-motion.json
 ```
 
 The host needs `ffmpeg` and offscreen OpenGL support. The renderer writes
@@ -69,6 +79,9 @@ The host needs `ffmpeg` and offscreen OpenGL support. The renderer writes
 contact sheet. Add `--preview` to create only the stills. Technical provenance
 and pipe-layout labels are omitted from this presentation; the chapter steps
 remain. The earlier diagnostic renderer is retained.
+The main stem is a single vertical line through the hole and cutting point.
+An old leaning/displaced recording is rejected rather than bending the plant
+to meet it. The arm is therefore recorded again against the upright target.
 
 Arm and rail motion, jaw travel, and pipe geometry are reused from the recorded
 cycle without changing the controls or planner. The fuller plant, leaf scan

@@ -175,13 +175,11 @@ class Scene:
                  for v in model.root.findall("link[@name='farm']/visual")
                  if v.get('name', '').startswith('plant_hole_')]
         root = min(holes, key=lambda p: np.linalg.norm(p-truth)).copy(); root[2] += .005
-        end = truth-tangent*.055
-        # A curved lower stem seats the presentation plant in its real hole;
-        # the final stem segment and cutting point match the recording exactly.
-        u = np.linspace(0, 1, 50)[:, None]
-        control1 = root+[0, 0, .045]; control2 = end-tangent*.035
-        lower = (1-u)**3*root+3*(1-u)**2*u*control1+3*(1-u)*u*u*control2+u**3*end
-        lower = np.vstack((lower, end+np.linspace(0, .055, 25)[:, None]*tangent))
+        if not np.allclose(tangent, [0, 0, 1], atol=1e-5) or not np.allclose(root[:2], truth[:2], atol=.0002):
+            raise ValueError('Upright plant needs a matching centred recording; record the mock demo with --upright')
+        # A single vertical axis from the hole through the cutting point.
+        # Do not bend the stem to meet an old, displaced arm target.
+        lower = root+np.linspace(0, truth[2]-root[2], 75)[:, None]*np.array([0.,0,1.])
         self.add_plant(tube(lower, .00165, (.22, .43, .14)))
         upper = truth+np.linspace(.00015, .095, 45)[:, None]*tangent
         self.add_plant(tube(upper, .00145, (.29, .57, .17)), True)
@@ -203,7 +201,7 @@ class Scene:
         keepout = cKDTree(np.vstack(vertices))
         rng = np.random.default_rng(42); leaf_points = []
         nodes = [(lower[int(len(lower)*f)], False, scale, angle) for f, scale, angle in
-                 [(.18, .8, 10), (.43, 1., 70), (.64, 1.1, 5), (.77, .9, 100)]]
+                 [(.28, .8, 10), (.43, 1., 70), (.64, 1.1, 5), (.77, .9, 100)]]
         nodes += [(truth-tangent*.005, False, .76, 15),
                   (truth+tangent*.055, True, 1., 5), (truth+tangent*.085, True, .42, 75)]
         self.leaf_count = 0

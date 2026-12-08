@@ -54,6 +54,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--demo-only', action='store_true', help='Run one successful mock cycle only')
     parser.add_argument('--record', type=Path, help='Save mock joint states and stage times as JSON')
+    parser.add_argument('--upright', action='store_true', help='Use a vertical stem centred in physical hole 3')
     args = parser.parse_args()
     rclpy.init(); node = Node('synthetic_harvest_fixture'); executor = MultiThreadedExecutor(num_threads=12)
     executor.add_node(node); threading.Thread(target=executor.spin, daemon=True).start()
@@ -87,12 +88,19 @@ def main():
         return result.pose_stamped[0].pose
     # This fixture has a reachable 50 mm pregrasp as well as a reachable tip.
     # The earlier -1.5/1.0 pose had an unreachable 50 mm pregrasp (IK -31).
-    goal_pose = fk_at([.2,0,-1.1,.6,0,0,.017]); q = goal_pose.orientation
+    # Upright demo FK fixture for the CURRENT geometry: contact is 100 mm
+    # above hole 3, with world +Z as the stem direction. This is a mock target,
+    # not calibration. Check it against the live model before any task motion.
+    goal_values = ([.1832541592579974, .000007346389669057741,
+        -.1441335913740194, -.653566625411782, .7977102167955479,
+        .0000010196018189712598, .017] if args.upright else [.2,0,-1.1,.6,0,0,.017])
+    goal_pose = fk_at(goal_values); q = goal_pose.orientation
     rotation = Rotation.from_quat([q.x,q.y,q.z,q.w]).as_matrix()
     tip = np.array([goal_pose.position.x,goal_pose.position.y,goal_pose.position.z])
     contact = tip-rotation[:,2]*.015
     points, colors = plant_geometry(contact, rotation, leaf_half_width=.0003)
-    optical = camera_at(contact); depth, rgb, k = render(points,colors,optical,size=640,focal=600)
+    optical = camera_at(contact)
+    depth, rgb, k = render(points,colors,optical,size=640,focal=600)
     camera = StaticTransformBroadcaster(node); tf = TransformStamped()
     tf.header.frame_id='world'; tf.child_frame_id='harvest_fixture_optical';tf.header.stamp=node.get_clock().now().to_msg()
     tf.transform.translation.x,tf.transform.translation.y,tf.transform.translation.z=optical[:3,3].tolist()
@@ -123,10 +131,11 @@ def main():
     detector=StemDetector();grasp=StemGraspServer();coordinator=HarvestCoordinator()
     for item in (capture,detector,grasp,coordinator): executor.add_node(item)
     config=yaml.safe_load(Path('config/plant_stations.yaml').read_text());config['settle_seconds']=.3;config['max_views']=2
+    station_id = 'plant_03' if args.upright else 'plant_00'
     observation=fk_at([.2,0,-1.7,1,.2,0,.017])
     data=dict(position=[observation.position.x,observation.position.y,observation.position.z],
         orientation_xyzw=[observation.orientation.x,observation.orientation.y,observation.orientation.z,observation.orientation.w])
-    config['overrides']={'plant_00':dict(views=[data,data],roi_min=(contact-.13).tolist(),roi_max=(contact+.13).tolist())}
+    config['overrides']={station_id:dict(views=[data,data],roi_min=(contact-.13).tolist(),roi_max=(contact+.13).tolist())}
     config_path=Path('artifacts/live_harvest/synthetic_stations.yaml');config_path.write_text(yaml.safe_dump(config))
     coordinator.set_parameters([Parameter('station_config',value=str(config_path.resolve()))])
     verification={'enabled':True}
@@ -150,7 +159,7 @@ def main():
             event(msg.feedback.stage)
             stages.append(msg.feedback.stage);print(msg.feedback.stage,flush=True)
             if cancel and msg.feedback.stage=='settle' and local['handle']:local['handle'].cancel_goal_async()
-        h=wait(client.send_goal_async(HarvestPlant.Goal(station_id='plant_00',mode=mode,retreat=True),feedback_callback=feedback),10)
+        h=wait(client.send_goal_async(HarvestPlant.Goal(station_id=station_id,mode=mode,retreat=True),feedback_callback=feedback),10)
         assert h.accepted;local['handle']=h
         try: result=wait(h.get_result_async(),300).result
         except BaseException:
@@ -164,6 +173,14 @@ def main():
         assert capture.scan.views==0 and all(abs(state[n]-v)<1e-8 for n,v in before.items())
         layout=yaml.safe_load(Path('docs/farm_layout.yaml').read_text())
         check_farm_model(coordinator.planner.urdf, layout, config)
+        if args.upright:
+            import xml.etree.ElementTree as ET
+            from tuwrc_stem_grasp_planner.scene import origin_matrix
+            root = ET.fromstring(coordinator.planner.urdf)
+            farm = origin_matrix(root.find("joint[@name='world_to_farm']/origin"))
+            hole = (farm @ origin_matrix(root.find("link[@name='farm']/visual[@name='plant_hole_3']/origin")))[:3, 3]
+            np.testing.assert_allclose(rotation[:,1], [0,0,1], atol=1e-6)
+            np.testing.assert_allclose(contact, hole+[0,0,.10], atol=1e-6)
         recording['start'] = time.monotonic()
         result,stages=run()
         assert result.success and result.grasp_verified,result.message
@@ -176,6 +193,7 @@ def main():
             args.record.write_text(json.dumps(dict(simulated=True, frames=recording['frames'],
                 events=recording['events'], target=message_to_ordereddict(result.target),
                 contact=contact.tolist(), rotation=rotation.tolist(),
+                upright=args.upright,
                 verification=result.verification_evidence, success=result.success,
                 urdf=coordinator.planner.urdf), indent=2))
             recording['start'] = None
