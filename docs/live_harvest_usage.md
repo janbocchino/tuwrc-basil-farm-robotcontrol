@@ -53,6 +53,32 @@ the desired cut; it is not implemented cutter actuation or contact physics.
 The recorded closure, independent mock verification, and retreat are actual
 workflow results. The renderer makes no ROS or hardware connection.
 
+### Launch-style 3-D presentation
+
+For a 32-second 1080p/30 fps video with an orbiting camera, a smooth push-in,
+a gradual depth-of-field transition,
+a full basil presentation plant, and a persistent contact close-up:
+
+```bash
+python3 -m pip install -r requirements-demo.txt
+python3 tools/render-harvest-launch.py artifacts/live_harvest/demo/motion.json
+```
+
+The host needs `ffmpeg` and offscreen OpenGL support. The renderer writes
+`artifacts/live_harvest/launch_demo/basil-launch.mp4`, six stills, and a
+contact sheet. Add `--preview` to create only the stills. Technical provenance
+and pipe-layout labels are omitted from this presentation; the chapter steps
+remain. The earlier diagnostic renderer is retained.
+
+Arm and rail motion, jaw travel, and pipe geometry are reused from the recorded
+cycle without changing the controls or planner. The fuller plant, leaf scan
+effect, cup, and severing effect are presentation geometry, not observed cloud
+points or validation of cutting/clearance against real broad leaves. Decorative
+leaf placement is screened against sampled tool surfaces for visual overlaps;
+this is not a physics collision test. The actual verified fixture remains the
+thin-leaf RGB-D model. This renderer starts no ROS or Docker processes, and
+closes its offscreen render windows and video encoder when finished.
+
 ## Live adapters and stations
 
 Start the normal robot bringup separately, then:
