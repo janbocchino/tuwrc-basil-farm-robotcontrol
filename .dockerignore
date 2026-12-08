@@ -11,6 +11,9 @@ venv/
 .pytest_cache/
 data/point_clouds/*.ply
 artifacts/
+tools/render-harvest-*.py
+requirements-demo.txt
+local_videos/
 .devcontainer/
 **/__pycache__/
 **/*.pyc

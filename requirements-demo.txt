@@ -1,6 +1,0 @@
-# Optional dependencies for the offscreen launch-video renderer.
-numpy>=1.26
-scipy>=1.11
-matplotlib>=3.6
-Pillow>=10
-vtk==9.7.2

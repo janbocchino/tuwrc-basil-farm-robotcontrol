@@ -29,69 +29,6 @@ The test covers plan-only without movement, a connected simulated grasp and
 retreat, negative verification, cancellation, stale/empty input, and the
 documented pipe slope. Motion-only tests are in `tests/ros_stem_grasp_smoke.py`.
 
-## Record a short mock video
-
-With the same mock bringup running and no separate harvest server, record one
-successful cycle inside the ROS environment:
-
-```bash
-python3 tests/ros_live_harvest_smoke.py --demo-only \
-  --record artifacts/live_harvest/demo/motion.json
-```
-
-Then render on a host with NumPy, SciPy, Matplotlib, and `ffmpeg`:
-
-```bash
-python3 tools/render-harvest-demo.py artifacts/live_harvest/demo/motion.json
-```
-
-The 24-second MP4 and contact still are written beside the ignored trace.
-The renderer replays recorded mock joint states with current URDF meshes;
-stationary planning time and motion are compressed per stage. The synthetic
-thin-leaf plant is the RGB-D test fixture. A labelled severing effect illustrates
-the desired cut; it is not implemented cutter actuation or contact physics.
-The recorded closure, independent mock verification, and retreat are actual
-workflow results. The renderer makes no ROS or hardware connection.
-
-### Launch-style 3-D presentation
-
-For a 32-second 1080p/30 fps video with an orbiting camera, a smooth push-in,
-depth of field, a full upright basil plant, and a persistent contact close-up,
-first record the upright fixture in the mock ROS environment:
-
-```bash
-python3 tests/ros_live_harvest_smoke.py --upright --demo-only \
-  --record artifacts/live_harvest/demo/upright-motion.json
-```
-
-This target is centred above hole 3, with a vertical stem and the contact point
-100 mm above the hole. Its FK is checked against the live model before task
-execution. The fixture camera renders fresh depth/colour of that upright stem.
-Then render on the host:
-
-```bash
-python3 -m pip install -r requirements-demo.txt
-python3 tools/render-harvest-launch.py artifacts/live_harvest/demo/upright-motion.json
-```
-
-The host needs `ffmpeg` and offscreen OpenGL support. The renderer writes
-`artifacts/live_harvest/launch_demo/basil-launch.mp4`, six stills, and a
-contact sheet. Add `--preview` to create only the stills. Technical provenance
-and pipe-layout labels are omitted from this presentation; the chapter steps
-remain. The earlier diagnostic renderer is retained.
-The main stem is a single vertical line through the hole and cutting point.
-An old leaning/displaced recording is rejected rather than bending the plant
-to meet it. The arm is therefore recorded again against the upright target.
-
-Arm and rail motion, jaw travel, and pipe geometry are reused from the recorded
-cycle without changing the controls or planner. The fuller plant, leaf scan
-effect, cup, and severing effect are presentation geometry, not observed cloud
-points or validation of cutting/clearance against real broad leaves. Decorative
-leaf placement is screened against sampled tool surfaces for visual overlaps;
-this is not a physics collision test. The actual verified fixture remains the
-thin-leaf RGB-D model. This renderer starts no ROS or Docker processes, and
-closes its offscreen render windows and video encoder when finished.
-
 ## Live adapters and stations
 
 Start the normal robot bringup separately, then:
@@ -131,15 +68,11 @@ An obstructed target or path is rejected; no controller goal is sent for that
 path. This covers the harvest action flow; direct low-level controller goals
 do not go through MoveIt.
 
-The old video disabled 3-D depth sorting, which could draw the arm over the
-pipe regardless of depth. Its 1,710 recorded states passed a whole-robot
-MoveIt collision audit; an independently constructed pose inside the pipe was
-rejected. The corrected renderer restores depth sorting and uses an arm-side
-view to show the slope without perspective ambiguity. Check a new recording:
+Audit a supplied mock joint-state trace against the matching farm model:
 
 ```bash
-python3 tests/ros_audit_harvest_trace.py artifacts/live_harvest/demo/motion.json \
-  --output artifacts/live_harvest/demo/collision-audit.json
+python3 tests/ros_audit_harvest_trace.py artifacts/live_harvest/motion-trace.json \
+  --output artifacts/live_harvest/collision-audit.json
 ```
 
 The audit requires the matching mock model. It checks every recorded state,

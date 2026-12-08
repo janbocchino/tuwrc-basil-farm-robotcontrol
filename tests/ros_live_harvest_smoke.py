@@ -31,7 +31,7 @@ from scipy.spatial.transform import Rotation
 from sensor_msgs.msg import CameraInfo, Image, JointState
 from tf2_ros.static_transform_broadcaster import StaticTransformBroadcaster
 from trajectory_msgs.msg import JointTrajectoryPoint
-from tuwrc_interfaces.action import GraspStem, HarvestPlant
+from tuwrc_interfaces.action import HarvestPlant
 from tuwrc_interfaces.srv import VerifyGrasp
 from tuwrc_stem_targets.capture_node import PlantCapture
 from tuwrc_stem_targets.detector_node import StemDetector
@@ -52,8 +52,6 @@ def wait(future, timeout=300):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--demo-only', action='store_true', help='Run one successful mock cycle only')
-    parser.add_argument('--record', type=Path, help='Save mock joint states and stage times as JSON')
     parser.add_argument('--upright', action='store_true', help='Use a vertical stem centred in physical hole 3')
     args = parser.parse_args()
     rclpy.init(); node = Node('synthetic_harvest_fixture'); executor = MultiThreadedExecutor(num_threads=12)
@@ -61,17 +59,7 @@ def main():
     mock = node.create_client(GetParameters, '/tuwrc_mock_hardware/get_parameters')
     assert mock.wait_for_service(timeout_sec=5), 'Refusing to run without mock hardware'
     state = {}
-    recording = {'start': None, 'frames': [], 'events': []}
-    def joints(message):
-        state.update(zip(message.name, message.position))
-        if args.record and recording['start'] is not None:
-            recording['frames'].append(dict(t=time.monotonic()-recording['start'], joints=dict(state)))
-    def event(stage):
-        if args.record and recording['start'] is not None:
-            recording['events'].append(dict(t=time.monotonic()-recording['start'], stage=stage))
-    node.create_subscription(JointState, '/joint_states', joints, 10)
-    node.create_subscription(GraspStem.Impl.FeedbackMessage, '/grasp_stem/_action/feedback',
-        lambda message: event('grasp/'+message.feedback.stage), 10)
+    node.create_subscription(JointState, '/joint_states', lambda m: state.update(zip(m.name,m.position)), 10)
     fk = node.create_client(GetPositionFK, '/compute_fk', callback_group=ReentrantCallbackGroup())
     assert fk.wait_for_service(timeout_sec=5)
     arm = ActionClient(node, FollowJointTrajectory, '/six_motor_controller/follow_joint_trajectory')
@@ -88,7 +76,7 @@ def main():
         return result.pose_stamped[0].pose
     # This fixture has a reachable 50 mm pregrasp as well as a reachable tip.
     # The earlier -1.5/1.0 pose had an unreachable 50 mm pregrasp (IK -31).
-    # Upright demo FK fixture for the CURRENT geometry: contact is 100 mm
+    # Upright FK fixture for the CURRENT geometry: contact is 100 mm
     # above hole 3, with world +Z as the stem direction. This is a mock target,
     # not calibration. Check it against the live model before any task motion.
     goal_values = ([.1832541592579974, .000007346389669057741,
@@ -156,7 +144,6 @@ def main():
     def run(mode='mock',cancel=False):
         stages=[];local={'handle':None}
         def feedback(msg):
-            event(msg.feedback.stage)
             stages.append(msg.feedback.stage);print(msg.feedback.stage,flush=True)
             if cancel and msg.feedback.stage=='settle' and local['handle']:local['handle'].cancel_goal_async()
         h=wait(client.send_goal_async(HarvestPlant.Goal(station_id=station_id,mode=mode,retreat=True),feedback_callback=feedback),10)
@@ -181,25 +168,11 @@ def main():
             hole = (farm @ origin_matrix(root.find("link[@name='farm']/visual[@name='plant_hole_3']/origin")))[:3, 3]
             np.testing.assert_allclose(rotation[:,1], [0,0,1], atol=1e-6)
             np.testing.assert_allclose(contact, hole+[0,0,.10], atol=1e-6)
-        recording['start'] = time.monotonic()
         result,stages=run()
         assert result.success and result.grasp_verified,result.message
         assert result.target.selection_rule=='above_second_node_v1'
         assert abs(result.target.above_node_clearance_m-.005)<1e-8 and abs(result.target.grasp_contact_depth_m-.015)<1e-8
         assert stages.index('move_to_observe')<stages.index('capture')<stages.index('analyse')<stages.index('grasp')
-        if args.record:
-            from rosidl_runtime_py.convert import message_to_ordereddict
-            args.record.parent.mkdir(parents=True, exist_ok=True)
-            args.record.write_text(json.dumps(dict(simulated=True, frames=recording['frames'],
-                events=recording['events'], target=message_to_ordereddict(result.target),
-                contact=contact.tolist(), rotation=rotation.tolist(),
-                upright=args.upright,
-                verification=result.verification_evidence, success=result.success,
-                urdf=coordinator.planner.urdf), indent=2))
-            recording['start'] = None
-            print(f'MOCK TRACE: {args.record}', flush=True)
-        if args.demo_only:
-            return
         first_scan=result.scan_id
         nominal=station_table(coordinator.planner.urdf,layout,config)
         assert len(nominal)==5 and nominal['plant_04']['plant'][2]>nominal['plant_00']['plant'][2]

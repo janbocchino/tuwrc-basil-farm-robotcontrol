@@ -34,6 +34,17 @@ Thumbs.db
 /artifacts/stem_grasp/
 /artifacts/live_harvest/
 
+# Videos and video-rendering tools stay local; never commit or push them.
+/tools/render-harvest-*.py
+/requirements-demo.txt
+/local_videos/
+*.[mM][pP]4
+*.[mM][oO][vV]
+*.[wW][eE][bB][mM]
+*.[mM][kK][vV]
+*.[aA][vV][iI]
+*.[mM]4[vV]
+
 # Temporary / editor
 *.tmp
 *~

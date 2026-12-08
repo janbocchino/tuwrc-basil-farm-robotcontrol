@@ -104,6 +104,10 @@ Do **not** commit large bag files, datasets, point-cloud dumps, or model
 weights directly. Use Git LFS or external storage with documented download
 steps.
 
+Videos and their rendering scripts, recording helpers, and video-only
+dependencies stay local and untracked. Do not commit or push them to GitHub.
+Keep robot workflow tests and collision checks in the repository.
+
 ## Code style
 
 - Prefer small, focused commits
