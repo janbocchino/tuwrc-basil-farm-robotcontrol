@@ -25,7 +25,8 @@ setup(
     entry_points={
         'console_scripts': [
             'pcl_segmentation = machine_vision.pcl_segmentation:main',
-            'pcl_multi_capture = machine_vision.pcl_multi_capture:main'
+            'pcl_multi_capture = machine_vision.pcl_multi_capture:main',
+            'pcl_tsdf_capture = machine_vision.pcl_tsdf_capture:main'
         ],
     },
 )

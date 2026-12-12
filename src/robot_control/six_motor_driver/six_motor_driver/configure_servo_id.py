@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import glob
+import sys
 
 from .st3215_import import load_st3215
 

@@ -5,6 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+REBUILD="false"
 MODE="view"
 RUNTIME=""
 PORT="/dev/ttyACM0"
@@ -154,13 +155,17 @@ run_docker() {
     exit 1
   fi
   export TUWRC_MODE="$MODE"
-  # These were previously parsed and then silently dropped, so --no-rviz and
-  # friends had no effect on the only platforms that use the Docker runtime.
   export TUWRC_USE_RVIZ="$USE_RVIZ"
   export TUWRC_USE_MOVEIT="$USE_MOVEIT"
   export TUWRC_USE_GUI="$USE_GUI"
   export TUWRC_VNC_GEOMETRY="$VNC_GEOMETRY"
-  docker compose --profile view up --build
+
+  local build_args=()
+  if [[ "$REBUILD" == "true" ]]; then
+    build_args+=(--build)
+  fi
+
+  docker compose --profile view up "${build_args[@]}"
 }
 
 case "$RUNTIME" in

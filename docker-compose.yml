@@ -12,8 +12,8 @@ services:
       - install_data:/workspace/install
       - log_data:/workspace/log
     devices:
-      - /dev/ttyACM0:/dev/ttyACM0
-      - /dev/ttyUSB1:/dev/ttyUSB1
+      - /dev/serial/by-id/usb-1a86_USB_Single_Serial_5AE7043894-if00:/dev/ttyACM0
+      - /dev/serial/by-id/usb-1a86_USB2.0-Ser_-if00-port0:/dev/ttyUSB0
       - /dev/bus/usb:/dev/bus/usb   # needed for the Gemini 2 camera (libusb)
     group_add:
       - dialout

@@ -203,7 +203,7 @@ def generate_launch_description():
                 default_value="false",
             ),
             DeclareLaunchArgument("port", default_value="/dev/ttyACM0"),
-            DeclareLaunchArgument("rail_port", default_value="/dev/ttyUSB1"),
+            DeclareLaunchArgument("rail_port", default_value="/dev/ttyUSB0"),
             DeclareLaunchArgument(
                 "steps_per_meter",
                 default_value="100000.0",

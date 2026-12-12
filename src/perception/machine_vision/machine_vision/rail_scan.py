@@ -38,7 +38,7 @@ class RailScan(Node):
         super().__init__("rail_scan")
         declare = self.declare_parameter
         declare("step_m", 0.10)
-        declare("length_m", 0.715)  # expected travel between the switches
+        declare("length_m", 0.515)  # expected travel between the switches
         declare("capture_service", "/capture")
         declare("save_service", "/save")
         declare("clear_service", "/clear")
